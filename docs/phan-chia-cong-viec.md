@@ -1,18 +1,18 @@
 # Phân chia công việc nhóm Blockchain-R
 
-Phân công cho phiên bản React và FastAPI được trình bày theo thứ tự Lương → Linh → Minh → Ly. Lương, Linh và Ly phụ trách ba phần phát triển chính. Minh phụ trách một đợt đối chiếu kết quả và ghi nhận nghiệm thu.
+Cả nhóm dùng chung **khung giao diện** (thanh bên chọn token, tìm kiếm, điều hướng) và chia đều **4 mảng chức năng hiện tại** của ứng dụng theo thứ tự **Lương → Linh → Minh → Ly**. Mỗi thành viên phụ trách cả phần xử lý dữ liệu/blockchain lẫn phần hiển thị tương ứng.
 
 | Nội dung | Trần Ngọc Lương | Mã Khánh Linh | Nguyễn Minh | Nguyễn Thị Cẩm Ly |
 |---|---|---|---|---|
-| Vai trò | Giao diện và trải nghiệm sử dụng | Dữ liệu và API | Đối chiếu bản demo | Mô hình và tổng hợp định giá |
-| Nhiệm vụ | Xây dashboard React và shadcn/ui, bộ chọn token, biểu đồ, bảng chi tiết, danh sách theo dõi và bố cục di động | Quản lý bộ dữ liệu, định danh token, chuẩn hóa đơn vị và phản hồi FastAPI. Khi tích hợp nguồn thực, bổ sung kết nối API, thời điểm dữ liệu và bộ đệm | Chạy hai kịch bản UNI và LINK. Đối chiếu số trên giao diện với kết quả mẫu rồi ghi ngắn gọn các điểm đạt hoặc sai khác | Tính NVT, bội số ngành và DCF. Gộp theo trọng số, điều chỉnh pha loãng, tính giá hợp lý và Spread. Xử lý thiếu đầu vào |
-| Bàn giao | Màn hình có thể thao tác trên localhost, đủ trạng thái đang tải, có dữ liệu và lỗi | Danh mục token, hợp đồng JSON, ví dụ phản hồi đủ và thiếu dữ liệu | Một bảng nghiệm thu gồm kịch bản, kết quả mong đợi, kết quả quan sát và ghi chú | Hàm Python cùng bộ số liệu đối chiếu cho mỗi mô hình và kết quả tổng hợp |
-| Tiêu chí hoàn thành | Đổi token cập nhật đúng biểu đồ và bảng, thao tác được trên màn hình hẹp | Mã token hợp lệ trả đúng tài sản, mã lạ trả 404, trường thiếu trả null | Xác nhận UNI có kết quả gộp và LINK hiển thị lý do thiếu NVT | Trọng số mỗi ngành cộng thành 100%, kết quả đúng đơn vị và không gộp khi thiếu mô hình bắt buộc |
+| Chức năng hiện tại | **Tổng quan giá & Pha loãng** | **Dữ liệu token & API** | **Trọng số ngành, Spread & Theo dõi** | **3 mô hình định giá & Giá hợp lý** |
+| Xử lý bên trong | Chuỗi giá 90 ngày (`illustrative_history`), kiểm tra tỷ lệ `FDV / Vốn hóa` và mức phạt pha loãng (tối đa `40%`) | Dữ liệu 4 token (`UNI`, `AAVE`, `ETH`, `LINK`), doanh thu, giao dịch on-chain, TVL, FDV và API FastAPI | Ma trận trọng số 4 ngành (`DEX`, `Lending`, `Layer 1`, `Oracle / Infra`), 4 ngưỡng `Spread`, lưu danh sách theo dõi (`localStorage`) | Công thức `So sánh ngành`, `NVT`, `DCF`, gộp vốn hóa theo trọng số và tính giá hợp lý (`engine.py`) |
+| Hiển thị trên web | 4 thẻ chỉ số (*Giá thị trường*, *Giá hợp lý*, *Chênh lệch giá*, *Hệ số pha loãng*) và biểu đồ giá 7/30/90 ngày | Bảng *Dữ liệu đầu vào* và thông báo `null` khi thiếu dữ liệu on-chain (`LINK`) | Trang/tab *So sánh ngành*, nhãn đánh giá `Spread`, cảnh báo thiếu `NVT` và trang *Danh sách theo dõi* | Trang/tab *Mô hình định giá* (tên mô hình, cơ sở tính, trọng số, vốn hóa ước tính) |
+| Tiêu chí đạt | Đổi token cập nhật đúng 4 thẻ chỉ số và đường giá hợp lý trên biểu đồ | API trả đúng JSON từng token, trả 404 với mã lạ, giữ `null` khi thiếu dữ liệu | Tổng trọng số mỗi ngành bằng `100%`, gán đúng nhãn `Spread`, lưu được danh sách theo dõi | Tính đúng 3 mô hình theo đơn vị tỷ USD, không gộp giá khi thiếu `NVT` (`LINK`) |
 
-## Phối hợp khi tích hợp
+## Phối hợp chung
 
-1. Linh và Ly thống nhất tên trường, đơn vị và cách biểu diễn dữ liệu thiếu. Linh cung cấp ví dụ JSON để Lương dựng giao diện.
-2. Ly bàn giao kết quả tính mẫu. Linh nối hàm định giá vào FastAPI, Lương nối các màn hình với API và chạy bằng Docker Compose.
-3. Minh kiểm tra hai kịch bản trên bản đã ghép, ghi nhận kết quả và chuyển lỗi cho người phụ trách tương ứng.
+1. **Chốt khung và JSON:** Cả nhóm dùng chung cấu trúc giao diện khung và định dạng `/api/tokens/{symbol}` theo [quy ước khung giao diện và JSON](quy-uoc-khung-giao-dien-va-json.md).
+2. **Làm song song 4 chức năng:** Mỗi thành viên hoàn thiện phần xử lý và hiển thị của mảng mình.
+3. **Ghép nối và kiểm thử:** Chạy Docker Compose và kiểm tra chéo trên 4 token `UNI`, `AAVE`, `ETH`, `LINK`.
 
-[Kiến trúc ứng dụng](cong-nghe-va-to-chuc-he-thong.md)
+[Tổng quan chức năng](tong-quan-chuc-nang-ung-dung.md) · [Kiến trúc ứng dụng](cong-nghe-va-to-chuc-he-thong.md)

@@ -1,65 +1,59 @@
 # Tổng quan chức năng ứng dụng Blockchain-R
 
-Blockchain-R giúp người dùng tra cứu một tài sản mã hóa, xem giá thị trường đang lệch bao nhiêu so với giá hợp lý ước tính và kiểm tra các yếu tố tạo ra kết quả. Bản đầu tập trung vào một luồng hoàn chỉnh trên giao diện web, từ chọn tài sản đến đọc kết quả và dữ liệu đầu vào.
+Blockchain-R giúp người dùng tra cứu một tài sản mã hóa (token), xem giá thị trường hiện tại đang cao hay thấp hơn bao nhiêu so với giá hợp lý ước tính và kiểm tra toàn bộ số liệu tạo nên kết quả đó. Ứng dụng được thiết kế theo hướng trực quan: người dùng chỉ cần chọn token, mọi bước thu thập dữ liệu, tính toán mô hình và đối chiếu sai lệch giá đều diễn ra tự động trên một màn hình web.
 
-## Luồng sử dụng chính
+## Cách ứng dụng hoạt động
 
-1. Người dùng tìm theo tên hoặc ký hiệu và chọn đúng tài sản. Kết quả tìm kiếm hiển thị mạng hoặc giao thức tương ứng khi có thông tin.
-2. Ứng dụng lấy dữ liệu thị trường và dữ liệu giao thức, hiển thị nguồn, đơn vị và thời điểm cập nhật. Nhóm ngành được xác định và hiển thị trước khi tính.
-3. Bộ định giá chạy NVT, định giá so sánh và DCF. Kết quả được gộp theo trọng số của nhóm ngành rồi điều chỉnh pha loãng.
-4. Người dùng xem giá thị trường, giá hợp lý ước tính, Spread và phân loại theo ngưỡng. Phần chi tiết cho biết mỗi mô hình đóng góp bao nhiêu và dữ liệu nào còn thiếu.
+Luồng sử dụng chính của hệ thống gồm bốn bước nối tiếp nhau:
 
-## Chức năng cần có trong bản đầu
+1. **Chọn token cần xem:** Người dùng tìm theo tên hoặc ký hiệu (`UNI`, `AAVE`, `ETH`, `LINK`) rồi chọn đúng tài sản muốn phân tích.
+2. **Nạp dữ liệu và nhận diện lĩnh vực:** Hệ thống lấy giá thị trường, cung lưu hành, doanh thu giao thức, giao dịch trên chuỗi (on-chain), tổng giá trị khóa (total value locked, TVL) và định giá pha loãng hoàn toàn (fully diluted valuation, FDV), đồng thời gắn token vào đúng nhóm ngành.
+3. **Tính toán theo ba mô hình:** Bộ định giá chạy lần lượt ba mô hình gồm định giá so sánh ngành, giá trị mạng trên khối lượng giao dịch (Network Value to Transactions, NVT) và dòng tiền chiết khấu (Discounted Cash Flow, DCF), sau đó gộp theo trọng số của ngành và trừ mức phạt pha loãng.
+4. **Hiển thị kết quả và giải thích:** Giao diện hiển thị giá thị trường, giá hợp lý, phần trăm chênh lệch (`Spread`), biểu đồ giá và các bảng chi tiết để người dùng biết từng mô hình đóng góp bao nhiêu hoặc dữ liệu nào đang bị thiếu.
 
-| Chức năng | Hành vi cần có | Phụ trách dự kiến |
+## Các chức năng chính
+
+Bảng dưới đây tóm tắt các chức năng của ứng dụng cùng phần việc tương ứng của bốn thành viên trong nhóm.
+
+| Chức năng | Mô tả đơn giản | Phụ trách |
 |---|---|---|
-| Tra cứu và định danh tài sản | Tìm theo tên hoặc ký hiệu. Dùng mã định danh của nguồn dữ liệu để tránh nhầm tài sản trùng ký hiệu. Đối chiếu đúng tài sản trên CoinGecko với giao thức trên DeFiLlama trước khi ghép dữ liệu. | Mã Khánh Linh, Trần Ngọc Lương |
-| Lấy và lưu đệm dữ liệu | Nạp giá, vốn hóa, cung lưu hành, FDV, khối lượng on-chain, TVL, phí và doanh thu theo nhu cầu của mô hình. Lưu đệm kết quả trong 1.800 giây theo thiết kế nguồn. Khi nguồn lỗi, hiển thị thời điểm của bản dữ liệu gần nhất nếu còn dùng được. | Mã Khánh Linh |
-| Phân loại lĩnh vực | Ánh xạ tài sản vào DEX, Lending, Layer 1/Layer 2 hoặc Oracle/Infra. Hiển thị ngành đã chọn và các trọng số tương ứng. Nếu chưa xác định được nhóm, yêu cầu chọn một nhóm hợp lệ trước khi tính kết quả gộp. | Nguyễn Thị Cẩm Ly |
-| Tính từng mô hình | NVT dùng hoạt động giao dịch on-chain. Định giá so sánh dùng doanh thu quy đổi theo năm và P/S trung vị ngành. DCF dùng dữ liệu doanh thu và giả định tăng trưởng, chiết khấu. Mỗi mô hình trả về vốn hóa ước tính hoặc lý do chưa tính được. | Nguyễn Thị Cẩm Ly |
-| Gộp kết quả và điều chỉnh pha loãng | Gộp vốn hóa từ ba mô hình theo trọng số ngành, sau đó áp dụng hệ số pha loãng dựa trên FDV/vốn hóa. Hiển thị vốn hóa trước điều chỉnh, tỷ lệ phạt và vốn hóa sau điều chỉnh. | Nguyễn Thị Cẩm Ly |
-| Tính giá và Spread | Quy đổi vốn hóa sau điều chỉnh thành mức giá trên một đơn vị tài sản theo quy ước nguồn cung đã chốt. Tính `Spread = (giá thị trường − giá hợp lý) / giá hợp lý × 100%` và gắn nhãn theo ngưỡng. | Nguyễn Thị Cẩm Ly |
-| Hiển thị và giải thích kết quả | Hiển thị giá thị trường, giá hợp lý ước tính, Spread và nhãn phân loại. Dùng biểu đồ cột để so sánh các ước tính vốn hóa cùng đơn vị. Bảng chi tiết hiển thị dữ liệu, kỳ đo, công thức, giả định và trọng số đã áp dụng. | Trần Ngọc Lương |
-| Phản hồi khi dữ liệu thiếu hoặc lỗi | Hiển thị trường bị thiếu, nguồn lỗi hoặc dữ liệu đã cũ, cùng ảnh hưởng tới kết quả. Giữ các kết quả thành phần còn tính được. Khi thiếu đầu vào bắt buộc, để trống kết quả gộp và nhãn Spread đến khi có dữ liệu hợp lệ. | Cả nhóm theo từng lớp |
+| Khung giao diện chung và tra cứu token | Thanh bên, hộp thoại tìm kiếm token, thanh tiêu đề, điều hướng trang và định dạng số liệu thống nhất. | Cả nhóm dùng chung |
+| Thị trường token, pha loãng và biểu đồ giá | Phân tích cung lưu hành, FDV, mức phạt pha loãng, 4 thẻ chỉ số chính và biểu đồ giá 7/30/90 ngày kèm đường giá hợp lý. | Trần Ngọc Lương |
+| Dữ liệu on-chain, giao thức DeFi và API | Chuẩn hóa dữ liệu giao thức (`UNI`, `AAVE`, `ETH`, `LINK`), doanh thu, giao dịch on-chain, TVL, API FastAPI và bảng *Dữ liệu đầu vào*. Giai đoạn mở rộng dự kiến kết nối CoinGecko và DeFiLlama. | Mã Khánh Linh |
+| Kinh tế học ngành blockchain, Spread và theo dõi | Trọng số bốn lĩnh vực (`DEX`, `Lending`, `Layer 1`, `Oracle / Infra`), phân loại bốn ngưỡng `Spread`, xử lý thiếu dữ liệu `NVT` và *Danh sách theo dõi* token. | Nguyễn Minh |
+| Mô hình định giá token và giá hợp lý | Thuật toán ba mô hình (`So sánh ngành`, `NVT`, `DCF`), gộp trọng số ngành, phạt pha loãng, quy đổi giá hợp lý và bảng *Mô hình định giá*. | Nguyễn Thị Cẩm Ly |
 
-Phân công hiện hành và tiêu chí bàn giao được ghi trong [bản phân chia công việc](phan-chia-cong-viec.md).
+Chi tiết phân công theo năng lực của từng thành viên được trình bày trong [bản phân chia công việc](phan-chia-cong-viec.md).
 
-## Quy tắc định giá cần hiển thị
+## Quy tắc định giá trong hệ thống
 
-Trọng số ngành dùng cho ba ước tính vốn hóa. Hệ số pha loãng được áp dụng sau bước gộp, bắt đầu tăng khi FDV/vốn hóa vượt 1,5 lần và có mức trần 40%.
+Để dễ hiểu cách hệ thống ra được con số *Giá hợp lý*, quy trình tính gồm ba bước gọn như sau:
+
+1. **Ước tính vốn hóa theo từng mô hình:**
+   - **So sánh ngành:** Lấy doanh thu giao thức mỗi năm nhân với hệ số `P/S` trung vị của nhóm ngành.
+   - **NVT:** Lấy giá trị giao dịch on-chain mỗi ngày nhân với mốc NVT (dải tham chiếu 55–65; bản demo dùng 60).
+   - **DCF:** Ước tính theo công thức dòng tiền tăng trưởng đều `CF₀ × (1 + g) / (r − g)`, lấy doanh thu năm làm đại diện dòng tiền, với giả định tăng trưởng 3% và chiết khấu 20%.
+2. **Gộp theo trọng số ngành và trừ pha loãng:** Ba mức vốn hóa được nhân với tỷ trọng tương ứng của lĩnh vực trong bảng dưới đây. Sau đó, nếu tỷ lệ `FDV / vốn hóa thị trường` vượt quá 1,5 lần, hệ thống áp dụng mức phạt pha loãng tăng dần và tối đa 40%.
+3. **Quy đổi ra giá hợp lý và tính `Spread`:** Chia vốn hóa sau điều chỉnh cho cung lưu hành để ra *Giá hợp lý* của một token, rồi tính chênh lệch theo công thức `Spread = (giá thị trường − giá hợp lý) / giá hợp lý × 100%`. Nếu thiếu một mô hình bắt buộc (như `LINK` thiếu dữ liệu để tính NVT), hệ thống vẫn hiển thị các mô hình tính được nhưng để trống giá hợp lý gộp và `Spread`.
 
 | Nhóm ngành | Định giá so sánh | NVT | DCF |
 |---|---:|---:|---:|
 | DEX | 35% | 25% | 40% |
 | Lending | 35% | 20% | 45% |
-| Layer 1/Layer 2 | 20% | 60% | 20% |
-| Oracle/Infra | 40% | 40% | 20% |
+| Layer 1 / Layer 2 | 20% | 60% | 20% |
+| Oracle / Infra | 40% | 40% | 20% |
 
-Nhãn giao diện dưới đây diễn giải các khoảng Spread theo vị trí của giá thị trường so với giá ước tính.
+Khoảng giá trị `Spread` được quy đổi thành bốn nhãn dễ đọc trên giao diện:
 
-| Khoảng Spread | Nhãn hiển thị đề xuất |
+| Khoảng Spread | Nhãn hiển thị trên giao diện |
 |---|---|
 | Nhỏ hơn −20% | Thấp hơn vùng giá ước tính |
 | Từ −20% đến +20%, gồm hai đầu mút | Trong vùng giá ước tính |
 | Trên +20% đến +50%, gồm +50% | Cao hơn vùng giá ước tính |
-| Trên +50% | Cao hơn nhiều so với vùng giá ước tính |
+| Trên +50% | Cao hơn nhiều so với vùng ước tính |
 
-## Quyết định cần chốt khi triển khai
+## Phạm vi bản demo và hướng mở rộng
 
-- **Giá trên một đơn vị tài sản.** Đề xuất dùng cung lưu hành nếu vốn hóa hợp lý được định nghĩa trên cùng cơ sở với vốn hóa lưu hành. Bộ định giá cần dùng cùng đơn vị tiền và từ chối phép chia khi nguồn cung hoặc giá hợp lý bằng 0.
-- **Đầu vào và mốc tham chiếu của NVT.** Xác định nguồn khối lượng on-chain, cách chọn một mốc từ dải 55–65, và dữ liệu lịch sử tối thiểu cho NVT Signal 90 ngày. Thể hiện rõ khối lượng ngày dùng để ước tính vốn hóa và bình quân 90 ngày dùng cho chỉ báo.
-- **Nhóm so sánh và dòng tiền.** Chốt danh sách tài sản đồng cấp, kỳ dữ liệu và cách tính P/S trung vị. Làm rõ doanh thu nào được dùng cho DCF và cách diễn giải giá trị mà người nắm giữ tài sản có thể nhận được. Ghi rõ giả định tăng trưởng 3% và chiết khấu 20% theo tài liệu nguồn.
-- **Dữ liệu và cấu hình khuyết.** Xác định tuổi tối đa của dữ liệu lưu đệm khi API lỗi, cách xác định FDV cho tài sản thiếu nguồn cung tối đa và điều kiện để báo cáo kết quả một phần.
-
-## Kiểm tra bản đầu
-
-- Chọn một tài sản có bộ dữ liệu đầy đủ và dùng một phép tính tay để đối chiếu từng mô hình, kết quả gộp, hệ số phạt, giá ước tính và Spread.
-- Kiểm tra các mốc Spread −20%, +20% và +50%, cùng các trường hợp tỷ lệ FDV/vốn hóa bằng 1,5 và chạm trần phạt.
-- Thử hai tài sản trùng ký hiệu và kiểm tra ứng dụng ghép đúng nguồn thị trường với giao thức.
-- Thử các tình huống API giới hạn lượt gọi, nguồn thiếu doanh thu hoặc khối lượng on-chain, dữ liệu lưu đệm đã cũ và giá hợp lý không hợp lệ. Kiểm tra kết quả nào còn hiển thị và nguyên nhân mà giao diện báo cho người dùng.
-
-## Mở rộng sau bản đầu
-
-So sánh nhiều tài sản theo cùng tiêu chí, lưu lịch sử lần định giá và xuất kết quả để phục vụ phân tích. Biểu đồ radar năm trục có thể bổ sung khi nhóm đã xác định được năm chỉ số và cách chuẩn hóa chúng về cùng thang đo.
+Bản demo hiện tại dùng dữ liệu tĩnh đặt sẵn trong Python cho bốn token để bảo đảm kết quả ổn định khi chạy thử trên Docker và localhost. Ở giai đoạn tiếp theo, hệ thống dự kiến bổ sung kết nối trực tiếp tới CoinGecko (dữ liệu thị trường) và DeFiLlama (TVL, phí, doanh thu giao thức), kèm cơ chế lưu đệm 1.800 giây và bảng so sánh nhiều token cùng lúc.
 
 [Tài liệu nội bộ Blockchain-R](/home/minh/Documents/ChatGPT/Blockchain-R/docs/Tai_Lieu_Noi_Bo_Kien_Thuc_Blockchain_Va_Token.md)
