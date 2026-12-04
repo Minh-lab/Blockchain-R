@@ -1,0 +1,531 @@
+import React, { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Activity,
+  ArrowUpRight,
+  Bookmark,
+  Check,
+  ChevronDown,
+  CircleDollarSign,
+  Database,
+  Layers3,
+  LayoutDashboard,
+  PanelLeft,
+  Search,
+  SlidersHorizontal,
+  TrendingUp,
+  X,
+} from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { Card } from "./components/ui/card";
+import { Input } from "./components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./components/ui/table";
+import "./style.css";
+
+const fmt = (n, digits = 2) =>
+  n == null
+    ? "—"
+    : n.toLocaleString("vi-VN", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+const cash = (n) => (n == null ? "—" : fmt(n) + " USD");
+const pages = [
+  ["overview", "Tổng quan", LayoutDashboard],
+  ["models", "Mô hình định giá", Layers3],
+  ["inputs", "Dữ liệu đầu vào", Database],
+  ["sectors", "So sánh ngành", SlidersHorizontal],
+  ["watch", "Danh sách theo dõi", Bookmark],
+];
+const modelInfo = [
+  ["So sánh ngành", "Doanh thu năm × P/S trung vị ngành"],
+  ["NVT", "Giá trị giao dịch on-chain mỗi ngày × 60"],
+  ["DCF", "Doanh thu năm × 1,03 / (0,20 − 0,03)"],
+];
+async function read(url, signal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw Error("Không tải được dữ liệu từ máy chủ.");
+  return response.json();
+}
+function DataTable({ headers, rows }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {headers.map((header) => (
+            <TableHead key={header}>{header}</TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row, i) => (
+          <TableRow key={i}>
+            {row.map((v, j) => (
+              <TableCell key={j}>{v}</TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+function History({ data, days, setDays }) {
+  const points = data.history.slice(-days);
+  return (
+    <Card className="history">
+      <div className="panelhead">
+        <div>
+          <h2>Diễn biến giá {data.symbol}</h2>
+          <p>Thị giá mô phỏng và giá hợp lý tại kỳ định giá</p>
+        </div>
+        <div className="segments">
+          {[7, 30, 90].map((n) => (
+            <button
+              key={n}
+              aria-pressed={days === n}
+              onClick={() => setDays(n)}
+            >
+              {n} ngày
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="legend">
+        <span>
+          <i />
+          Thị giá (USD)
+        </span>
+        {data.fair != null && (
+          <span>
+            <i className="dashed" />
+            Giá hợp lý hiện tại
+          </span>
+        )}
+      </div>
+      <div className="plot">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart
+            data={points}
+            margin={{ left: 0, right: 16, top: 10, bottom: 0 }}
+          >
+            <defs>
+              <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#4094fa" stopOpacity=".46" />
+                <stop offset="100%" stopColor="#4094fa" stopOpacity=".025" />
+              </linearGradient>
+            </defs>
+            <CartesianGrid
+              stroke="#e6ecf2"
+              vertical={false}
+              strokeDasharray="3 4"
+            />
+            <XAxis
+              dataKey="date"
+              tickFormatter={(v) => v.slice(5).split("-").reverse().join("/")}
+              minTickGap={38}
+              tickMargin={8}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              width={52}
+              domain={["auto", "auto"]}
+              tickFormatter={(v) => fmt(v, data.price > 100 ? 0 : 1)}
+              axisLine={false}
+              tickLine={false}
+            />
+            <Tooltip
+              formatter={(v) => [cash(v), "Thị giá mô phỏng"]}
+              labelFormatter={(v) => v.split("-").reverse().join("/")}
+            />
+            {data.fair != null && (
+              <ReferenceLine
+                y={data.fair}
+                ifOverflow="extendDomain"
+                stroke="#0a8478"
+                strokeDasharray="6 4"
+              />
+            )}
+            <Area
+              isAnimationActive={false}
+              dataKey="price"
+              type="monotone"
+              stroke="#1776eb"
+              strokeWidth={2.4}
+              fill="url(#area)"
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
+  );
+}
+function Details({ data, tab }) {
+  if (tab === "models")
+    return (
+      <DataTable
+        headers={["Mô hình", "Cơ sở tính", "Trọng số", "Vốn hóa (tỷ USD)"]}
+        rows={modelInfo.map(([name, desc], i) => [
+          name,
+          desc,
+          fmt(data.weights[data.sector][i] * 100, 0) + "%",
+          data.models[name] == null ? "Thiếu dữ liệu" : fmt(data.models[name]),
+        ])}
+      />
+    );
+  if (tab === "sectors")
+    return (
+      <DataTable
+        headers={["Lĩnh vực", "So sánh ngành", "NVT", "DCF"]}
+        rows={Object.entries(data.weights).map(([s, w]) => [
+          s,
+          ...w.map((x) => fmt(x * 100, 0) + "%"),
+        ])}
+      />
+    );
+  return (
+    <DataTable
+      headers={["Chỉ số", "Giá trị", "Đơn vị"]}
+      rows={[
+        ["Cung lưu hành", fmt(data.supply, 0), "triệu " + data.symbol],
+        ["Doanh thu giao thức mỗi năm", fmt(data.revenue, 0), "triệu USD"],
+        [
+          "Giao dịch on-chain mỗi ngày",
+          data.volume == null ? "Thiếu dữ liệu" : fmt(data.volume, 0),
+          "triệu USD",
+        ],
+        [
+          "Tổng giá trị khóa",
+          data.tvl == null ? "Thiếu dữ liệu" : fmt(data.tvl),
+          "tỷ USD",
+        ],
+        ["FDV", fmt(data.fdv), "tỷ USD"],
+        ["Vốn hóa trước điều chỉnh", fmt(data.total), "tỷ USD"],
+        ["Vốn hóa sau điều chỉnh", fmt(data.adjusted), "tỷ USD"],
+      ]}
+    />
+  );
+}
+function App() {
+  const [tokens, setTokens] = useState([]),
+    [symbol, setSymbol] = useState("UNI"),
+    [data, setData] = useState(null);
+  const [page, setPage] = useState("overview"),
+    [tab, setTab] = useState("models"),
+    [days, setDays] = useState(30);
+  const [pick, setPick] = useState(false),
+    [query, setQuery] = useState(""),
+    [sidebar, setSidebar] = useState(() => window.innerWidth > 760);
+  const [error, setError] = useState(""),
+    [retry, setRetry] = useState(0);
+  const [watch, setWatch] = useState(() => {
+    try {
+      const w = JSON.parse(localStorage.getItem("br-watch"));
+      return Array.isArray(w) ? w : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    const controller = new AbortController();
+    setError("");
+    setData(null);
+    Promise.all([
+      read("/api/tokens", controller.signal),
+      read("/api/tokens/" + symbol, controller.signal),
+    ])
+      .then(([list, detail]) => {
+        setTokens(list);
+        setData(detail);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [symbol, retry]);
+  useEffect(() => {
+    if (!pick) return;
+    const close = (e) => {
+      if (e.key === "Escape") setPick(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [pick]);
+  function openPicker() {
+    setQuery("");
+    setPick(true);
+  }
+  function select(s) {
+    setSymbol(s);
+    setPick(false);
+    if (page === "watch") setPage("overview");
+    if (window.innerWidth <= 760) setSidebar(false);
+  }
+  function navigate(p) {
+    setPage(p);
+    if (window.innerWidth <= 760) setSidebar(false);
+  }
+  function toggleWatch() {
+    const next = watch.includes(symbol)
+      ? watch.filter((s) => s !== symbol)
+      : [...watch, symbol];
+    setWatch(next);
+    try {
+      localStorage.setItem("br-watch", JSON.stringify(next));
+    } catch {}
+  }
+  const title = pages.find((p) => p[0] === page)[1];
+  const metrics = data && [
+    ["Giá thị trường", cash(data.price), "Giá mỗi " + symbol, CircleDollarSign],
+    ["Giá hợp lý", cash(data.fair), "Sau điều chỉnh pha loãng", Activity],
+    [
+      "Chênh lệch giá",
+      data.spread == null
+        ? "—"
+        : (data.spread > 0 ? "+" : "") + fmt(data.spread, 1) + "%",
+      data.spread == null
+        ? "Chưa đủ dữ liệu"
+        : data.spread > 50
+          ? "Cao hơn nhiều so với vùng ước tính"
+          : data.spread > 20
+            ? "Cao hơn vùng giá ước tính"
+            : data.spread < -20
+              ? "Thấp hơn vùng giá ước tính"
+              : "Trong vùng giá ước tính",
+      TrendingUp,
+    ],
+    [
+      "Hệ số pha loãng",
+      fmt(data.penalty * 100, 1) + "%",
+      "Mức giảm vốn hóa tổng hợp",
+      Layers3,
+    ],
+  ];
+  return (
+    <div className={"shell " + (sidebar ? "open" : "")}>
+      {sidebar && (
+        <>
+          <button
+            className="scrim"
+            aria-label="Đóng điều hướng"
+            onClick={() => setSidebar(false)}
+          />
+          <aside>
+            <div className="brand">
+              <span>R</span>Blockchain-R
+            </div>
+            <button className="search-action" onClick={openPicker}>
+              <Search size={17} />
+              Tìm token
+            </button>
+            <nav>
+              {pages.map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  className={id === page ? "active" : ""}
+                  onClick={() => navigate(id)}
+                >
+                  <Icon size={18} />
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <div className="side-label">TÀI SẢN</div>
+            {tokens.map((t) => (
+              <button
+                key={t.symbol}
+                className={
+                  "token-link " + (symbol === t.symbol ? "chosen" : "")
+                }
+                onClick={() => select(t.symbol)}
+              >
+                <img src={"/tokens/" + t.symbol.toLowerCase() + ".svg"} />
+                {t.name}
+                <small>{t.symbol}</small>
+              </button>
+            ))}
+          </aside>
+        </>
+      )}
+      <main>
+        <header>
+          <button
+            aria-label="Ẩn hiện thanh bên"
+            onClick={() => setSidebar(!sidebar)}
+          >
+            <PanelLeft size={19} />
+          </button>
+          <span className="separator" />
+          Phân tích tài sản <span className="demo">Dữ liệu minh họa</span>
+        </header>
+        <section className="content">
+          {error ? (
+            <div role="alert">
+              {error}{" "}
+              <button onClick={() => setRetry(retry + 1)}>Thử lại</button>
+            </div>
+          ) : !data ? (
+            <p role="status">Đang tải dữ liệu…</p>
+          ) : (
+            <>
+              <div className="heading">
+                <div>
+                  <p className="eyebrow">{title}</p>
+                  <button className="picker" onClick={openPicker}>
+                    <img src={"/tokens/" + symbol.toLowerCase() + ".svg"} />
+                    <h1>{data.name}</h1>
+                    <b>{symbol}</b>
+                    <ChevronDown size={18} />
+                  </button>
+                  <p className="meta">
+                    Ethereum <span> / </span> {data.sector}
+                  </p>
+                </div>
+                <button
+                  className="watchbtn"
+                  aria-pressed={watch.includes(symbol)}
+                  onClick={toggleWatch}
+                >
+                  {watch.includes(symbol) ? (
+                    <Check size={16} />
+                  ) : (
+                    <Bookmark size={16} />
+                  )}{" "}
+                  {watch.includes(symbol) ? "Đang theo dõi" : "Theo dõi"}
+                </button>
+              </div>
+              {page === "overview" ? (
+                <>
+                  <div className="metrics">
+                    {metrics.map(([label, value, note, Icon]) => (
+                      <Card className="metric" key={label}>
+                        <div>
+                          {label}
+                          <Icon size={17} />
+                        </div>
+                        <strong>{value}</strong>
+                        <small>{note}</small>
+                      </Card>
+                    ))}
+                  </div>
+                  {data.fair == null && (
+                    <p role="status" className="notice">
+                      Thiếu khối lượng on-chain để tính NVT. Giá hợp lý và
+                      Spread chưa có.
+                    </p>
+                  )}
+                  <History data={data} days={days} setDays={setDays} />
+                  <section className="details">
+                    <div className="segments">
+                      {[
+                        ["models", "Mô hình định giá"],
+                        ["inputs", "Dữ liệu đầu vào"],
+                        ["sectors", "Trọng số ngành"],
+                      ].map(([id, name]) => (
+                        <button
+                          aria-pressed={tab === id}
+                          key={id}
+                          onClick={() => setTab(id)}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                    <Details data={data} tab={tab} />
+                  </section>
+                </>
+              ) : page === "watch" ? (
+                <Card className="sub">
+                  <h2>{title}</h2>
+                  {watch.length ? (
+                    tokens
+                      .filter((t) => watch.includes(t.symbol))
+                      .map((t) => (
+                        <button
+                          key={t.symbol}
+                          className="watchrow"
+                          onClick={() => select(t.symbol)}
+                        >
+                          {t.name} · {t.symbol}
+                          <ArrowUpRight size={17} />
+                        </button>
+                      ))
+                  ) : (
+                    <p>Chọn “Theo dõi” để lưu token trên trình duyệt này.</p>
+                  )}
+                </Card>
+              ) : (
+                <Card className="sub">
+                  <h2>{title}</h2>
+                  <Details data={data} tab={page} />
+                </Card>
+              )}
+            </>
+          )}
+        </section>
+      </main>
+      {pick && (
+        <div className="overlay" onClick={() => setPick(false)}>
+          <section
+            className="dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Chọn token"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="panelhead">
+              <h2>Chọn token</h2>
+              <button aria-label="Đóng" onClick={() => setPick(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <Input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Tìm theo tên hoặc ký hiệu"
+            />
+            {tokens
+              .filter((t) =>
+                (t.name + " " + t.symbol)
+                  .toLowerCase()
+                  .includes(query.trim().toLowerCase()),
+              )
+              .map((t) => (
+                <button
+                  className="watchrow"
+                  key={t.symbol}
+                  onClick={() => select(t.symbol)}
+                >
+                  {t.name}
+                  <small>{t.symbol}</small>
+                </button>
+              ))}
+            {!tokens.some((t) =>
+              (t.name + " " + t.symbol)
+                .toLowerCase()
+                .includes(query.trim().toLowerCase()),
+            ) && <p>Không tìm thấy token.</p>}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);

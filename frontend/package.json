@@ -1,0 +1,21 @@
+{
+  "name": "frontend",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "vite": "^7.3.8"
+  }
+}

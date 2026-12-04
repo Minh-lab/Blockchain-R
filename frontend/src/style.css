@@ -1,0 +1,404 @@
+@import "tailwindcss";
+@theme {
+  --color-card: white;
+  --color-card-foreground: #17212b;
+  --color-muted: #f1f4f6;
+  --color-muted-foreground: #586779;
+  --color-input: #d7dce3;
+  --color-ring: #4592dd;
+}
+* {
+  box-sizing: border-box;
+  border-color: #e0e4e8;
+}
+body {
+  margin: 0;
+  background: #f7f8fa;
+  color: #182331;
+  font-family: Inter, system-ui, sans-serif;
+}
+button {
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 2px solid #227dd6;
+  outline-offset: 2px;
+}
+button:hover {
+  filter: brightness(0.96);
+}
+.shell {
+  display: flex;
+  min-height: 100vh;
+  padding: 10px;
+}
+.shell aside {
+  width: 218px;
+  flex: none;
+  padding: 16px 15px 20px 5px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 750;
+  letter-spacing: -0.8px;
+  font-size: 22px;
+  margin: 2px 7px 27px;
+}
+.brand span {
+  font-style: italic;
+  font-weight: 850;
+  color: white;
+  background: #176bd2;
+  border-radius: 9px;
+  width: 34px;
+  text-align: center;
+}
+.search-action,
+nav button,
+.token-link,
+.watchbtn,
+.watchrow,
+.picker,
+header,
+.heading,
+.panelhead,
+.metric > div,
+.legend,
+.legend span {
+  display: flex;
+  align-items: center;
+}
+.search-action {
+  background: #16283e;
+  color: white;
+  border-radius: 8px;
+  width: 100%;
+  gap: 10px;
+  padding: 10px 14px;
+  font-weight: 570;
+}
+nav {
+  margin: 15px 0 25px;
+  border-bottom: 1px solid #dcdfe5;
+  padding-bottom: 18px;
+}
+nav button,
+.token-link {
+  width: 100%;
+  text-align: left;
+  gap: 11px;
+  padding: 10px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.active {
+  background: #dfebfa;
+  color: #165ca9;
+  font-weight: 650;
+}
+.side-label,
+.eyebrow {
+  color: #637385;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+}
+.side-label {
+  padding: 0 10px 6px;
+}
+.token-link img {
+  width: 24px;
+}
+.token-link small {
+  margin-left: auto;
+  color: #637385;
+}
+.chosen {
+  background: #e9edf2;
+}
+main {
+  min-width: 0;
+  flex: 1;
+  background: white;
+  border: 1px solid #e2e6ea;
+  border-radius: 15px;
+  box-shadow: 0 2px 6px #23374709;
+}
+header {
+  height: 54px;
+  border-bottom: 1px solid #e3e7eb;
+  padding: 0 24px;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 570;
+}
+.separator {
+  height: 18px;
+  border-left: 1px solid #dadddf;
+}
+.demo {
+  margin-left: auto;
+  font-size: 12px;
+  color: #526272;
+  background: #f3f5f7;
+  border-radius: 20px;
+  padding: 4px 10px;
+}
+.content {
+  padding: 22px clamp(14px, 2vw, 32px) 30px;
+  max-width: 1700px;
+  margin: auto;
+}
+.heading,
+.panelhead,
+.metric > div,
+.watchrow {
+  justify-content: space-between;
+}
+.heading {
+  margin-bottom: 20px;
+}
+.eyebrow {
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+.picker {
+  gap: 9px;
+}
+.picker img {
+  width: 32px;
+}
+.picker h1 {
+  font-size: 30px;
+  letter-spacing: -1.3px;
+  font-weight: 700;
+}
+.picker b {
+  font-size: 12px;
+  background: #f3f5f6;
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+.meta,
+.panelhead p,
+.sub p {
+  color: #627080;
+  font-size: 13px;
+}
+.meta span {
+  color: #bac4cc;
+  margin: 0 4px;
+}
+.watchbtn,
+.segments {
+  border: 1px solid #d8dfe4;
+  border-radius: 8px;
+}
+.watchbtn {
+  gap: 7px;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.metric {
+  padding: 16px;
+  gap: 8px;
+  background: linear-gradient(145deg, #fff 50%, #eef5fc);
+  box-shadow: 0 2px 3px #14243609;
+}
+.metric > div,
+.metric small {
+  font-size: 13px;
+  color: #566677;
+}
+.metric strong {
+  font-size: clamp(21px, 2.1vw, 34px);
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+}
+.metric small {
+  font-size: 12px;
+}
+.history,
+.sub {
+  padding: 20px;
+  margin-top: 18px;
+  gap: 8px;
+}
+.panelhead {
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+h2 {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+  font-weight: 670;
+}
+.segments {
+  display: inline-flex;
+  padding: 3px;
+  background: #f5f6f7;
+  gap: 2px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.segments button {
+  padding: 4px 9px;
+  font-size: 12px;
+  color: #526171;
+  border-radius: 5px;
+}
+.segments button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 4px #17263827;
+  color: #172535;
+  font-weight: 650;
+}
+.legend {
+  gap: 18px;
+  font-size: 12px;
+  color: #546476;
+  margin: 8px 0;
+}
+.legend span {
+  gap: 6px;
+}
+.legend i {
+  width: 15px;
+  border-top: 3px solid #1776eb;
+}
+.legend .dashed {
+  border-top: 2px dashed #0a8478;
+}
+.plot {
+  height: clamp(185px, 24vh, 300px);
+  font-size: 12px;
+}
+.details {
+  margin-top: 20px;
+}
+.details .segments {
+  margin-bottom: 10px;
+}
+[data-slot="table-container"] {
+  border: 1px solid #dfe4e9;
+  border-radius: 9px;
+}
+th {
+  background: #f6f8fa;
+}
+td,
+th {
+  padding: 10px 14px !important;
+}
+.notice {
+  background: #fff4db;
+  color: #714912;
+  padding: 10px;
+  margin-top: 12px;
+  border-radius: 7px;
+}
+.watchrow {
+  width: 100%;
+  padding: 11px 8px;
+  border-bottom: 1px solid #eee;
+}
+.overlay,
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: #13203355;
+  z-index: 5;
+}
+.overlay {
+  display: grid;
+  align-items: start;
+  justify-content: center;
+  padding-top: 15vh;
+}
+.dialog {
+  background: white;
+  border-radius: 14px;
+  width: min(390px, 92vw);
+  padding: 20px;
+  box-shadow: 0 20px 70px #1114;
+}
+.dialog input {
+  margin: 14px 0;
+}
+.scrim {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .shell aside {
+    width: 185px;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .shell {
+    padding: 0;
+  }
+  .shell aside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 230px;
+    background: #f8f9fb;
+    z-index: 4;
+    padding: 18px;
+  }
+  .scrim {
+    display: block;
+    z-index: 3;
+  }
+  main {
+    border-radius: 0;
+  }
+  header {
+    padding: 0 14px;
+  }
+  .content {
+    padding: 16px 12px;
+  }
+  .metric,
+  .history,
+  .sub {
+    padding: 12px;
+  }
+  .metrics {
+    gap: 8px;
+  }
+  .metric small {
+    font-size: 11px;
+  }
+  .picker h1 {
+    font-size: 25px;
+  }
+  .plot {
+    height: 190px;
+  }
+  .legend {
+    flex-wrap: wrap;
+  }
+  .heading {
+    gap: 8px;
+  }
+  .panelhead {
+    row-gap: 8px;
+  }
+  .watchbtn {
+    font-size: 12px;
+  }
+  .details .segments button {
+    padding: 4px 6px;
+  }
+}
