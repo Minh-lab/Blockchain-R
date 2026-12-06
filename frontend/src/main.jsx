@@ -313,7 +313,9 @@ function App() {
     [
       "Hệ số pha loãng",
       fmt(data.penalty * 100, 1) + "%",
-      "Mức giảm vốn hóa tổng hợp",
+      "FDV gấp " +
+        fmt(data.fdv / ((data.price * data.supply) / 1000)) +
+        " lần vốn hóa thị trường",
       Layers3,
     ],
   ];
