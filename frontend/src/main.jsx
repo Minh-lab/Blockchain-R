@@ -59,7 +59,13 @@ const modelInfo = [
   ["DCF", "Doanh thu năm × 1,03 / (0,20 − 0,03)"],
 ];
 async function read(url, signal) {
-  const response = await fetch(url, { signal });
+  let response;
+  try {
+    response = await fetch(url, { signal });
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    throw Error("Không kết nối được máy chủ. Vui lòng thử lại.");
+  }
   if (!response.ok) throw Error("Không tải được dữ liệu từ máy chủ.");
   return response.json();
 }
