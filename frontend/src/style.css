@@ -305,6 +305,23 @@ th {
   margin-top: 12px;
   border-radius: 7px;
 }
+[role="alert"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fdecec;
+  color: #8a1f1f;
+  padding: 10px 14px;
+  border-radius: 7px;
+}
+[role="alert"] button {
+  padding: 5px 12px;
+  border: 1px solid #c9a0a0;
+  border-radius: 6px;
+  background: #fff;
+  color: #8a1f1f;
+  font: inherit;
+}
 .watchrow {
   width: 100%;
   padding: 11px 8px;
