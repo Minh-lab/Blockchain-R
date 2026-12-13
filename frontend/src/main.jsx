@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -11,6 +11,7 @@ import {
   Layers3,
   LayoutDashboard,
   PanelLeft,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   TrendingUp,
@@ -46,6 +47,28 @@ const fmt = (n, digits = 2) =>
         maximumFractionDigits: digits,
       });
 const cash = (n) => (n == null ? "—" : fmt(n) + " USD");
+const statusMeta = {
+  live: ["Dữ liệu thị trường trực tiếp", "live"],
+  cache: ["Dữ liệu thị trường (bộ đệm)", "cache"],
+  stale_cache: ["Bộ đệm cũ (dự phòng)", "stale"],
+  demo: ["Dữ liệu minh họa", "demo"],
+};
+const badgeFor = (data) => {
+  if (!data || data.demo) return statusMeta.demo;
+  return statusMeta[data.data_status] || statusMeta.live;
+};
+const formatUpdated = (iso) => {
+  if (!iso) return "Dữ liệu tĩnh minh họa";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
 const pages = [
   ["overview", "Tổng quan", LayoutDashboard],
   ["models", "Mô hình định giá", Layers3],
@@ -98,7 +121,11 @@ function History({ data, days, setDays }) {
       <div className="panelhead">
         <div>
           <h2>Diễn biến giá {data.symbol}</h2>
-          <p>Thị giá mô phỏng và giá hợp lý tại kỳ định giá</p>
+          <p>
+            {data.sources?.history?.startsWith("CoinGecko")
+              ? "Thị giá thị trường từ CoinGecko và giá hợp lý tại kỳ định giá"
+              : "Thị giá mô phỏng và giá hợp lý tại kỳ định giá"}
+          </p>
         </div>
         <div className="segments">
           {[7, 30, 90].map((n) => (
@@ -157,7 +184,12 @@ function History({ data, days, setDays }) {
               tickLine={false}
             />
             <Tooltip
-              formatter={(v) => [cash(v), "Thị giá mô phỏng"]}
+              formatter={(v) => [
+                cash(v),
+                data.sources?.history?.startsWith("CoinGecko")
+                  ? "Thị giá"
+                  : "Thị giá mô phỏng",
+              ]}
               labelFormatter={(v) => v.split("-").reverse().join("/")}
             />
             {data.fair != null && (
@@ -182,7 +214,7 @@ function History({ data, days, setDays }) {
     </Card>
   );
 }
-function Details({ data, tab }) {
+function Details({ data, tab, onRefresh }) {
   if (tab === "models")
     return (
       <DataTable
@@ -205,27 +237,70 @@ function Details({ data, tab }) {
         ])}
       />
     );
+  const src = data.sources || {};
+  const [badgeLabel] = badgeFor(data);
   return (
-    <DataTable
-      headers={["Chỉ số", "Giá trị", "Đơn vị"]}
-      rows={[
-        ["Cung lưu hành", fmt(data.supply, 0), "triệu " + data.symbol],
-        ["Doanh thu giao thức mỗi năm", fmt(data.revenue, 0), "triệu USD"],
-        [
-          "Giao dịch on-chain mỗi ngày",
-          data.volume == null ? "Thiếu dữ liệu" : fmt(data.volume, 0),
-          "triệu USD",
-        ],
-        [
-          "Tổng giá trị khóa",
-          data.tvl == null ? "Thiếu dữ liệu" : fmt(data.tvl),
-          "tỷ USD",
-        ],
-        ["FDV", fmt(data.fdv), "tỷ USD"],
-        ["Vốn hóa trước điều chỉnh", fmt(data.total), "tỷ USD"],
-        ["Vốn hóa sau điều chỉnh", fmt(data.adjusted), "tỷ USD"],
-      ]}
-    />
+    <>
+      <div className="source-bar">
+        <span>
+          Trạng thái: <b>{badgeLabel}</b> · Cập nhật:{" "}
+          <b>{formatUpdated(data.updated_at)}</b>
+        </span>
+        {onRefresh && (
+          <button className="refresh-btn" onClick={onRefresh}>
+            <RefreshCw size={14} />
+            Làm mới dữ liệu
+          </button>
+        )}
+      </div>
+      <DataTable
+        headers={["Chỉ số", "Giá trị", "Đơn vị", "Nguồn dữ liệu"]}
+        rows={[
+          [
+            "Cung lưu hành",
+            fmt(data.supply, 0),
+            "triệu " + data.symbol,
+            src.supply || "Dữ liệu minh họa",
+          ],
+          [
+            "Doanh thu giao thức mỗi năm",
+            fmt(data.revenue, 0),
+            "triệu USD",
+            src.revenue || "Dữ liệu minh họa",
+          ],
+          [
+            "Giao dịch on-chain mỗi ngày",
+            data.volume == null ? "Thiếu dữ liệu" : fmt(data.volume, 0),
+            "triệu USD",
+            src.volume || (data.volume == null ? "Thiếu dữ liệu" : "Dữ liệu minh họa"),
+          ],
+          [
+            "Tổng giá trị khóa",
+            data.tvl == null ? "Thiếu dữ liệu" : fmt(data.tvl),
+            "tỷ USD",
+            src.tvl || (data.tvl == null ? "Thiếu dữ liệu" : "Dữ liệu minh họa"),
+          ],
+          [
+            "FDV",
+            fmt(data.fdv),
+            "tỷ USD",
+            src.fdv || "Dữ liệu minh họa",
+          ],
+          [
+            "Vốn hóa trước điều chỉnh",
+            fmt(data.total),
+            "tỷ USD",
+            data.total == null ? "Chưa đủ dữ liệu" : "Tổng hợp 3 mô hình",
+          ],
+          [
+            "Vốn hóa sau điều chỉnh",
+            fmt(data.adjusted),
+            "tỷ USD",
+            data.adjusted == null ? "Chưa đủ dữ liệu" : "Sau phạt pha loãng",
+          ],
+        ]}
+      />
+    </>
   );
 }
 function App() {
@@ -240,6 +315,7 @@ function App() {
     [sidebar, setSidebar] = useState(() => window.innerWidth > 760);
   const [error, setError] = useState(""),
     [retry, setRetry] = useState(0);
+  const refreshNextRef = useRef(false);
   const [watch, setWatch] = useState(() => {
     try {
       const w = JSON.parse(localStorage.getItem("br-watch"));
@@ -252,9 +328,13 @@ function App() {
     const controller = new AbortController();
     setError("");
     setData(null);
+    const shouldRefresh = refreshNextRef.current;
+    refreshNextRef.current = false;
+    const detailUrl =
+      "/api/tokens/" + symbol + (shouldRefresh ? "?refresh=true" : "");
     Promise.all([
       read("/api/tokens", controller.signal),
-      read("/api/tokens/" + symbol, controller.signal),
+      read(detailUrl, controller.signal),
     ])
       .then(([list, detail]) => {
         setTokens(list);
@@ -265,6 +345,10 @@ function App() {
       });
     return () => controller.abort();
   }, [symbol, retry]);
+  function refreshLive() {
+    refreshNextRef.current = true;
+    setRetry((n) => n + 1);
+  }
   useEffect(() => {
     if (!pick) return;
     const close = (e) => {
@@ -380,7 +464,10 @@ function App() {
             <PanelLeft size={19} />
           </button>
           <span className="separator" />
-          Phân tích tài sản <span className="demo">Dữ liệu minh họa</span>
+          Phân tích tài sản{" "}
+          <span className={"demo " + badgeFor(data)[1]}>
+            {badgeFor(data)[0]}
+          </span>
         </header>
         <section className="content">
           {error ? (
@@ -455,7 +542,7 @@ function App() {
                         </button>
                       ))}
                     </div>
-                    <Details data={data} tab={tab} />
+                    <Details data={data} tab={tab} onRefresh={refreshLive} />
                   </section>
                 </>
               ) : page === "watch" ? (
@@ -481,7 +568,7 @@ function App() {
               ) : (
                 <Card className="sub">
                   <h2>{title}</h2>
-                  <Details data={data} tab={page} />
+                  <Details data={data} tab={page} onRefresh={refreshLive} />
                 </Card>
               )}
             </>
