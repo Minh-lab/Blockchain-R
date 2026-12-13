@@ -14,8 +14,8 @@ Tài liệu này là quy tắc thống nhất cho cả nhóm **Blockchain-R** kh
 
 | Mã trang (`page`) | Nhãn hiển thị | Nguồn dữ liệu chính | Phụ trách nội dung |
 |---|---|---|---|
-| `overview` | Tổng quan | Tất cả trường của `/api/tokens/{symbol}` | Trần Ngọc Lương |
-| `models` | Mô hình định giá | `models`, `weights`, `sector` | Nguyễn Thị Cẩm Ly |
+| `overview` | Tổng quan | Tất cả trường của `/api/tokens/{symbol}` | Nguyễn Thị Cẩm Ly |
+| `models` | Mô hình định giá | `models`, `weights`, `sector` | Trần Ngọc Lương |
 | `inputs` | Dữ liệu đầu vào | `supply`, `revenue`, `volume`, `tvl`, `fdv`, `total`, `adjusted` | Mã Khánh Linh |
 | `sectors` | So sánh ngành | `weights` | Nguyễn Minh |
 | `watch` | Danh sách theo dõi | `tokens` + `localStorage("br-watch")` | Nguyễn Minh |

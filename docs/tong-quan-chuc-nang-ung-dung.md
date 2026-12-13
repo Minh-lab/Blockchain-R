@@ -18,10 +18,10 @@ Bảng dưới đây tóm tắt các chức năng của ứng dụng cùng phầ
 | Chức năng | Mô tả đơn giản | Phụ trách |
 |---|---|---|
 | Khung giao diện chung và tra cứu token | Thanh bên, hộp thoại tìm kiếm token, thanh tiêu đề, điều hướng trang và định dạng số liệu thống nhất. | Cả nhóm dùng chung |
-| Thị trường token, pha loãng và biểu đồ giá | Phân tích cung lưu hành, FDV, mức phạt pha loãng, 4 thẻ chỉ số chính và biểu đồ giá 7/30/90 ngày kèm đường giá hợp lý. | Trần Ngọc Lương |
-| Dữ liệu on-chain, giao thức DeFi và API | Chuẩn hóa dữ liệu giao thức (`UNI`, `AAVE`, `ETH`, `LINK`), doanh thu, giao dịch on-chain, TVL, API FastAPI và bảng *Dữ liệu đầu vào*. Giai đoạn mở rộng dự kiến kết nối CoinGecko và DeFiLlama. | Mã Khánh Linh |
+| Thị trường token, pha loãng và biểu đồ giá | Phân tích cung lưu hành, FDV, mức phạt pha loãng, 4 thẻ chỉ số chính và biểu đồ giá 7/30/90 ngày kèm đường giá hợp lý. | Nguyễn Thị Cẩm Ly |
+| Dữ liệu on-chain, giao thức DeFi và API | Chuẩn hóa dữ liệu giao thức (`UNI`, `AAVE`, `ETH`, `LINK`), doanh thu, giao dịch on-chain, TVL, API FastAPI, mô hình `NVT`, bảng *Dữ liệu đầu vào* và trạng thái đang tải, lỗi kết nối. Giai đoạn mở rộng dự kiến kết nối CoinGecko và DeFiLlama. | Mã Khánh Linh |
 | Kinh tế học ngành blockchain, Spread và theo dõi | Trọng số bốn lĩnh vực (`DEX`, `Lending`, `Layer 1`, `Oracle / Infra`), phân loại bốn ngưỡng `Spread`, xử lý thiếu dữ liệu `NVT` và *Danh sách theo dõi* token. | Nguyễn Minh |
-| Mô hình định giá token và giá hợp lý | Thuật toán ba mô hình (`So sánh ngành`, `NVT`, `DCF`), gộp trọng số ngành, phạt pha loãng, quy đổi giá hợp lý và bảng *Mô hình định giá*. | Nguyễn Thị Cẩm Ly |
+| Mô hình định giá token và giá hợp lý | Mô hình `So sánh ngành` và `DCF`, gộp ba mô hình theo trọng số ngành, quy đổi giá hợp lý và bảng *Mô hình định giá*. | Trần Ngọc Lương |
 
 Chi tiết phân công theo năng lực của từng thành viên được trình bày trong [bản phân chia công việc](phan-chia-cong-viec.md).
 

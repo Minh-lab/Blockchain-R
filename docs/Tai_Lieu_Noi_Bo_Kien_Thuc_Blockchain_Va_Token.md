@@ -201,7 +201,7 @@ PHẦN 4: KIẾN TRÚC THƯ MỤC DỰ ÁN VÀ MA TRẬN TRỌNG SỐ SECTOR
 
 **LUỒNG XỬ LÝ DỮ LIỆU CỐT LÕI:** 
 
-Data Layer (Linh) ➔ Model Layer (Ly) ➔ Valuation Engine Layer (Minh) ➔ UI Layer (Lương) 
+Data Layer  ➔ Model Layer  ➔ Valuation Engine Layer ➔ UI Layer 
 
 **Data Layer:** Thu thập dữ liệu từ CoinGecko API v3 và DeFiLlama API; vận hành bộ đệm Local File Cache (TTL 1800s) triệt tiêu lỗi HTTP 429 Rate Limit. 
 
