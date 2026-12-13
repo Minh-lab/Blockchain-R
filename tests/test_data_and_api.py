@@ -15,7 +15,9 @@ sys.path.insert(0, str(ROOT / "app"))
 
 import api as app_api  # noqa: E402
 from data.cache import LocalFileCache  # noqa: E402
+from data.demo import TOKENS, Token  # noqa: E402
 from data.provider import MarketDataProvider  # noqa: E402
+from valuation.engine import evaluate  # noqa: E402
 
 
 def _mock_live_transport(call_log: list[str], *, fail_all: bool = False) -> httpx.MockTransport:
@@ -160,6 +162,39 @@ class MarketDataProviderTests(unittest.TestCase):
                     self.assertEqual(bundle.sources["tvl"], "Thiếu dữ liệu")
 
 
+class NvtValuationTests(unittest.TestCase):
+    def test_nvt_formula_on_demo_tokens(self):
+        expected = {
+            "UNI": 9.42,
+            "AAVE": 3.9,
+            "ETH": 402.0,
+        }
+        for symbol, expected_nvt in expected.items():
+            models, combined, _, adjusted, fair, spread = evaluate(TOKENS[symbol])
+            self.assertAlmostEqual(models["NVT"], expected_nvt, places=4)
+            self.assertIsNotNone(combined)
+            self.assertIsNotNone(adjusted)
+            self.assertIsNotNone(fair)
+            self.assertIsNotNone(spread)
+
+    def test_nvt_missing_or_non_positive_volume_blocks_combination(self):
+        models, combined, _, adjusted, fair, spread = evaluate(TOKENS["LINK"])
+        self.assertIsNone(models["NVT"])
+        self.assertIsNone(combined)
+        self.assertIsNone(adjusted)
+        self.assertIsNone(fair)
+        self.assertIsNone(spread)
+        self.assertGreater(models["So sánh ngành"], 0)
+        self.assertGreater(models["DCF"], 0)
+
+        zero_volume_token = Token("Test", "DEX", 10.0, 100.0, 1.0, 0.0, 50.0, 15.0, 1.0)
+        zero_models, zero_combined, _, _, zero_fair, zero_spread = evaluate(zero_volume_token)
+        self.assertIsNone(zero_models["NVT"])
+        self.assertIsNone(zero_combined)
+        self.assertIsNone(zero_fair)
+        self.assertIsNone(zero_spread)
+
+
 class ApiContractTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app_api.api)
@@ -208,6 +243,13 @@ class ApiContractTests(unittest.TestCase):
             res_404 = self.client.get("/api/tokens/XYZ")
             self.assertEqual(res_404.status_code, 404)
             self.assertEqual(res_404.json(), {"detail": "Không tìm thấy token"})
+
+    def test_api_nvt_values_match_demo_formula(self):
+        with patch.dict(os.environ, {"BLOCKCHAIN_R_DATA_MODE": "demo"}):
+            for symbol, expected_nvt in (("UNI", 9.42), ("AAVE", 3.9), ("ETH", 402.0)):
+                res = self.client.get(f"/api/tokens/{symbol}")
+                self.assertEqual(res.status_code, 200)
+                self.assertAlmostEqual(res.json()["models"]["NVT"], expected_nvt, places=4)
 
     def test_link_missing_nvt_contract(self):
         with patch.dict(os.environ, {"BLOCKCHAIN_R_DATA_MODE": "demo"}):

@@ -10,7 +10,7 @@ WEIGHTS = {
 def evaluate(token: Token):
     estimates = {
         "So sánh ngành": token.revenue * token.ps / 1000,
-        "NVT": None if token.volume is None else token.volume * 60 / 1000,
+        "NVT": None if token.volume is None or token.volume <= 0 else token.volume * 60 / 1000,
         "DCF": token.revenue * 1.03 / (.20 - .03) / 1000,
     }
     ratio = token.fdv / (token.price * token.supply / 1000)
