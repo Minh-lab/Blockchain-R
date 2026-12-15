@@ -25,25 +25,21 @@ EXTERNAL_SOURCES: dict[str, dict[str, str | None]] = {
         "coingecko_id": "uniswap",
         "defillama_protocol": "uniswap",
         "defillama_chain": None,
-        "defillama_dex": "uniswap",
     },
     "AAVE": {
         "coingecko_id": "aave",
         "defillama_protocol": "aave",
         "defillama_chain": None,
-        "defillama_dex": None,
     },
     "ETH": {
         "coingecko_id": "ethereum",
         "defillama_protocol": "ethereum",
         "defillama_chain": "Ethereum",
-        "defillama_dex": None,
     },
     "LINK": {
         "coingecko_id": "chainlink",
         "defillama_protocol": "chainlink",
         "defillama_chain": None,
-        "defillama_dex": None,
     },
 }
 
@@ -56,6 +52,14 @@ class TokenBundle:
     data_status: str
     updated_at: str | None
     sources: dict[str, str]
+
+
+def _status_for(sources: dict[str, str], default: str) -> str:
+    """Trả "partial" nếu có trường đáng lẽ lấy từ API nhưng phải dùng số mẫu."""
+    keys = ("price", "supply", "fdv", "revenue", "tvl")
+    if any(sources.get(k) == "Tham chiếu nội bộ" for k in keys) or sources.get("history") == "Mô phỏng 90 ngày":
+        return "partial"
+    return default
 
 
 def illustrative_history(symbol: str, price: float) -> list[dict[str, Any]]:
@@ -200,29 +204,13 @@ class MarketDataProvider:
                 continue
         return None
 
-    def _fetch_defillama_dex_volume(self, client: httpx.Client, dex_slug: str | None) -> float | None:
-        if not dex_slug:
-            return None
-        try:
-            payload = _get_json(client, f"{DEFILLAMA_BASE}/summary/dexs/{dex_slug}")
-            if isinstance(payload, dict):
-                vol_24h = _positive_float(payload.get("total24h"))
-                if vol_24h is not None:
-                    return round(vol_24h / 1e6, 2)
-                vol_30d = _positive_float(payload.get("total30d"))
-                if vol_30d is not None:
-                    return round((vol_30d / 30) / 1e6, 2)
-        except (httpx.HTTPError, ValueError):
-            return None
-        return None
-
     def _bundle_from_payload(self, payload: dict[str, Any], *, data_status: str, updated_at: str) -> TokenBundle:
         token = Token(**payload["token"])
         return TokenBundle(
             token=token,
             history=payload["history"],
             demo=False,
-            data_status=data_status,
+            data_status=_status_for(payload["sources"], data_status),
             updated_at=updated_at,
             sources=payload["sources"],
         )
@@ -261,13 +249,12 @@ class MarketDataProvider:
 
             tvl = self._fetch_defillama_tvl(client, meta)
             revenue = self._fetch_defillama_revenue(client, meta.get("defillama_protocol"))
-            dex_volume = self._fetch_defillama_dex_volume(client, meta.get("defillama_dex"))
             history = self._fetch_coingecko_history(client, coin_id) if coin_id else []
         finally:
             if own_client:
                 client.close()
 
-        has_live_data = any(v is not None for v in (price, supply, fdv, tvl, revenue, dex_volume)) or bool(history)
+        has_live_data = any(v is not None for v in (price, supply, fdv, tvl, revenue)) or bool(history)
         if not has_live_data:
             stale = self.cache.get(cache_key, allow_stale=True)
             if stale and isinstance(stale.data, dict):
@@ -290,15 +277,8 @@ class MarketDataProvider:
             resolved_tvl = base.tvl
             tvl_source = "Tham chiếu nội bộ"
 
-        if base.volume is None:
-            resolved_volume = None
-            volume_source = "Thiếu dữ liệu"
-        elif dex_volume is not None:
-            resolved_volume = dex_volume
-            volume_source = "DeFiLlama DEX"
-        else:
-            resolved_volume = base.volume
-            volume_source = "Tham chiếu nội bộ"
+        resolved_volume = base.volume
+        volume_source = "Thiếu dữ liệu" if base.volume is None else "Giả định của đề tài"
 
         resolved_history = history if len(history) >= 7 else illustrative_history(symbol, resolved_price)
         history_source = "CoinGecko (90 ngày)" if len(history) >= 7 else "Mô phỏng 90 ngày"
@@ -329,12 +309,17 @@ class MarketDataProvider:
             "history": resolved_history,
             "sources": sources,
         }
+        status = _status_for(sources, "live")
+        if status == "partial":
+            old = self.cache.get(cache_key, allow_stale=True)
+            if old and _status_for(old.data["sources"], "live") == "live":
+                return self._bundle_from_payload(old.data, data_status="stale_cache", updated_at=old.updated_at)
         updated_at = self.cache.set(cache_key, payload)
         return TokenBundle(
             token=token,
             history=resolved_history,
             demo=False,
-            data_status="live",
+            data_status=status,
             updated_at=updated_at,
             sources=sources,
         )

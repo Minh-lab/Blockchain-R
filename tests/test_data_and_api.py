@@ -109,11 +109,11 @@ class MarketDataProviderTests(unittest.TestCase):
                     self.assertAlmostEqual(live_bundle.token.fdv, 10.5)
                     self.assertAlmostEqual(live_bundle.token.tvl, 4.5)
                     self.assertAlmostEqual(live_bundle.token.revenue, 600.0)
-                    self.assertAlmostEqual(live_bundle.token.volume, 200.0)
+                    self.assertAlmostEqual(live_bundle.token.volume, 157.0)
                     self.assertEqual(len(live_bundle.history), 90)
                     self.assertEqual(live_bundle.sources["price"], "CoinGecko")
                     self.assertEqual(live_bundle.sources["tvl"], "DeFiLlama")
-                    self.assertEqual(live_bundle.sources["volume"], "DeFiLlama DEX")
+                    self.assertEqual(live_bundle.sources["volume"], "Giả định của đề tài")
 
                     calls_after_live = len(calls)
                     cached_bundle = provider.get_token_bundle("UNI")
@@ -160,6 +160,32 @@ class MarketDataProviderTests(unittest.TestCase):
                     self.assertIsNone(bundle.token.tvl)
                     self.assertEqual(bundle.sources["volume"], "Thiếu dữ liệu")
                     self.assertEqual(bundle.sources["tvl"], "Thiếu dữ liệu")
+
+
+class PartialSourceTests(unittest.TestCase):
+    def _provider(self, tmp, broken=None):
+        def handler(request: httpx.Request) -> httpx.Response:
+            if broken and broken in str(request.url):
+                return httpx.Response(429)
+            return _mock_live_transport([]).handle_request(request)
+
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        self.addCleanup(client.close)
+        return MarketDataProvider(cache=LocalFileCache(cache_dir=tmp, ttl_seconds=1800), client=client)
+
+    def test_one_source_down_is_not_labelled_live(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"BLOCKCHAIN_R_DATA_MODE": "live"}):
+            for broken in ("/coins/markets", "/summary/fees/"):
+                provider = self._provider(str(Path(tmp) / broken.strip("/").replace("/", "_")), broken)
+                self.assertEqual(provider.get_token_bundle("UNI").data_status, "partial")
+                self.assertEqual(provider.get_token_bundle("UNI").data_status, "partial")
+
+    def test_failed_refresh_keeps_last_real_values(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"BLOCKCHAIN_R_DATA_MODE": "live"}):
+            self._provider(tmp).get_token_bundle("UNI")
+            bundle = self._provider(tmp, "/summary/fees/").get_token_bundle("UNI", force_refresh=True)
+            self.assertEqual(bundle.data_status, "stale_cache")
+            self.assertAlmostEqual(bundle.token.revenue, 600.0)
 
 
 class NvtValuationTests(unittest.TestCase):
