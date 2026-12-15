@@ -78,7 +78,7 @@ const pages = [
   ["watch", "Danh sách theo dõi", Bookmark],
 ];
 const modelInfo = [
-  ["So sánh ngành", "Doanh thu năm × P/S trung vị ngành"],
+  ["So sánh ngành", "Doanh thu năm × P/S giả định"],
   ["NVT", "Giá trị giao dịch on-chain mỗi ngày × 60"],
   ["DCF", "Doanh thu năm × 1,03 / (0,20 − 0,03)"],
 ];

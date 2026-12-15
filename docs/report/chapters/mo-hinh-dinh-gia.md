@@ -4,15 +4,15 @@ Chương này trình bày cách hệ thống ước tính vốn hóa hợp lý c
 
 ## Mô hình so sánh ngành
 
-Định giá so sánh ngành (relative multiples) ước tính vốn hóa dựa trên bội số mà thị trường đang trả cho các giao thức cùng lĩnh vực. Đề tài sử dụng bội số giá trên doanh thu (price-to-sales, P/S). Mô hình nhận hai đầu vào là doanh thu giao thức theo năm và P/S trung vị ngành:
+Định giá so sánh ngành (relative multiples) ước tính vốn hóa dựa trên bội số mà thị trường đang trả cho các giao thức cùng lĩnh vực. Đề tài sử dụng bội số giá trên doanh thu (price-to-sales, P/S). Mô hình nhận hai đầu vào là doanh thu giao thức theo năm và bội số P/S giả định của đề tài:
 
 $$
 V_{SS} = \frac{R \times PS}{1000} \tag{x-1}
 $$
 
-Trong đó $V_{SS}$ là vốn hóa ước tính (tỷ USD), $R$ là doanh thu giao thức theo năm (triệu USD) và $PS$ là bội số trung vị ngành. Phép chia cho 1000 đổi đơn vị từ triệu sang tỷ USD. Tài liệu nội bộ của đề tài ngoại suy doanh thu năm từ 30 ngày gần nhất nhân 12.
+Trong đó $V_{SS}$ là vốn hóa ước tính (tỷ USD), $R$ là doanh thu giao thức theo năm (triệu USD) và $PS$ là bội số P/S giả định. Phép chia cho 1000 đổi đơn vị từ triệu sang tỷ USD. Tài liệu nội bộ của đề tài ngoại suy doanh thu năm từ 30 ngày gần nhất nhân 12.
 
-Với dữ liệu minh họa của `UNI` ($R = 560$, $PS = 19$), mô hình cho vốn hóa 10,64 tỷ USD. Giá trị P/S của từng token hiện là tham số cấu hình trong mã nguồn và chưa được tính từ một tập giao thức so sánh [CẦN NGUỒN].
+Với dữ liệu minh họa của `UNI` ($R = 560$, $PS = 19$), mô hình cho vốn hóa 10,64 tỷ USD. Giá trị P/S của từng token là giả định của đề tài, được cấu hình trong mã nguồn và chưa được tính từ một tập giao thức so sánh.
 
 ### Giới hạn của việc chỉ dùng P/S
 
@@ -20,7 +20,7 @@ Tài liệu nội bộ định nghĩa thêm bội số giá trên phí (P/F) và
 
 ## Mô hình chiết khấu dòng tiền
 
-Chiết khấu dòng tiền (Discounted Cash Flow, DCF) ước tính giá trị hiện tại của dòng tiền mà giao thức có thể tạo ra trong tương lai. Đề tài dùng dạng tăng trưởng đều Gordon (Gordon growth model) [CẦN NGUỒN]:
+Chiết khấu dòng tiền (Discounted Cash Flow, DCF) ước tính giá trị hiện tại của dòng tiền mà giao thức có thể tạo ra trong tương lai. Đề tài dùng dạng tăng trưởng đều Gordon (Gordon growth model) [1]:
 
 $$
 V_{DCF} = \frac{R \times (1 + g)}{(r - g) \times 1000} \tag{x-2}
@@ -28,7 +28,7 @@ $$
 
 Trong đó $r = 20\%$ là tỷ suất chiết khấu (tài liệu nội bộ gọi là chi phí vốn, WACC) và $g = 3\%$ là tốc độ tăng trưởng dài hạn. Cả hai là giả định của đề tài. Mô hình chỉ có nghĩa khi $r > g$.
 
-Tài liệu nội bộ chọn $r = 20\%$, cao hơn mức 8–12% của tài chính truyền thống [CẦN NGUỒN], để phản ánh biến động giá, rủi ro lỗ hổng hợp đồng thông minh (smart contract) và rủi ro pháp lý. Với hai giá trị trên, công thức (x-2) tương đương nhân doanh thu năm với khoảng 6,06. Với `UNI`, kết quả là 3,39 tỷ USD.
+Tài liệu nội bộ chọn $r = 20\%$, cao hơn đáng kể chi phí vốn bình quân toàn thị trường cổ phiếu Mỹ là 6,96% theo dữ liệu tháng 1/2026 [2], để phản ánh biến động giá, rủi ro lỗ hổng hợp đồng thông minh (smart contract) và rủi ro pháp lý. Với hai giá trị trên, công thức (x-2) tương đương nhân doanh thu năm với khoảng 6,06. Với `UNI`, kết quả là 3,39 tỷ USD.
 
 Kết quả DCF nhạy với tỷ suất chiết khấu. Theo phép tính minh họa, giảm $r$ xuống 15% làm vốn hóa tăng khoảng 42%, còn tăng $r$ lên 25% làm vốn hóa giảm khoảng 23%.
 
@@ -66,3 +66,9 @@ Trong đó $V$ là vốn hóa gộp (tỷ USD), $w$ là trọng số của từn
 Với dữ liệu minh họa của `UNI`, $V = 0{,}35 \times 10{,}64 + 0{,}25 \times 9{,}42 + 0{,}40 \times 3{,}39 \approx 7{,}44$ tỷ USD. Mức phạt pha loãng 2,26% đưa vốn hóa về khoảng 7,27 tỷ USD. Chia cho 620 triệu token được giá hợp lý khoảng 11,72 USD.
 
 Khi thiếu một trong ba mô hình, hệ thống không tính $V$ và $P$. Trường hợp `LINK` thiếu khối lượng giao dịch on-chain nên không có NVT, trong khi hai mô hình còn lại vẫn được hiển thị. Cách xử lý này tránh việc ngầm coi mô hình thiếu có giá trị bằng 0 hoặc tự phân bổ lại trọng số.
+
+## Tài liệu tham khảo
+
+[1] M. J. Gordon and E. Shapiro, "Capital equipment analysis: The required rate of profit," *Management Science*, vol. 3, no. 1, pp. 102–110, 1956, doi: 10.1287/mnsc.3.1.102.
+
+[2] A. Damodaran, "Cost of equity and capital (US)," NYU Stern School of Business, Jan. 2026. [Online]. Available: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/wacc.html. Accessed: Dec. 15, 2026.
