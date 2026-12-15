@@ -50,6 +50,7 @@ const cash = (n) => (n == null ? "—" : fmt(n) + " USD");
 const statusMeta = {
   live: ["Dữ liệu thị trường trực tiếp", "live"],
   cache: ["Dữ liệu thị trường (bộ đệm)", "cache"],
+  partial: ["Dữ liệu một phần (có số mẫu)", "stale"],
   stale_cache: ["Bộ đệm cũ (dự phòng)", "stale"],
   demo: ["Dữ liệu minh họa", "demo"],
 };

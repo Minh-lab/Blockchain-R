@@ -33,7 +33,7 @@ Xây dựng và kiểm soát tính nhất quán của tập dữ liệu đầu v
 | `LINK` | Chainlink | Oracle / Infra | 16,90 | 650 | 16,90 | `None` (thiếu) | 390 | 21 | `None` (thiếu) |
 
 **Các yêu cầu bắt buộc đã triển khai:**
-- Thu thập dữ liệu thị trường thực từ **CoinGecko API v3** (giá, cung lưu hành, FDV, chuỗi lịch sử 90 ngày) và **DeFiLlama API** (TVL giao thức/chuỗi, doanh thu ngoại suy từ 30 ngày × 12, khối lượng DEX on-chain cho `UNI`).
+- Thu thập dữ liệu thị trường thực từ **CoinGecko API v3** (giá, cung lưu hành, FDV, chuỗi lịch sử 90 ngày) và **DeFiLlama API** (TVL giao thức/chuỗi, doanh thu ngoại suy từ 30 ngày × 12). Khối lượng giao dịch trên chuỗi dùng cho `NVT` hiện là giá trị giả định của đề tài.
 - Vận hành bộ đệm tệp cục bộ `LocalFileCache` với `TTL = 1.800 giây` (30 phút) để hạn chế lỗi giới hạn truy vấn (`HTTP 429 Rate Limit`) và dự phòng an toàn qua `stale_cache` hoặc `demo.py` khi mất kết nối.
 - Giữ nguyên giá trị `None` (trả ra JSON là `null`) cho `volume` và `tvl` của `LINK`; tuyệt đối **không** thay thế bằng `0`.
 - Phân biệt rõ **khối lượng giao dịch on-chain** (dùng cho mô hình `NVT`) với khối lượng giao dịch trên sàn tập trung (CEX).
