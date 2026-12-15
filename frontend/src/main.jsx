@@ -382,21 +382,22 @@ function App() {
     } catch {}
   }
   const title = pages.find((p) => p[0] === page)[1];
+  const spread = data?.fair == null ? null : data.spread;
   const metrics = data && [
     ["Giá thị trường", cash(data.price), "Giá mỗi " + symbol, CircleDollarSign],
-    ["Giá hợp lý", cash(data.fair), "Sau điều chỉnh pha loãng", Activity],
+    ["Giá hợp lý", cash(data.fair), data.fair == null ? "Chưa đủ dữ liệu" : "Sau điều chỉnh pha loãng", Activity],
     [
       "Chênh lệch giá",
-      data.spread == null
+      spread == null
         ? "—"
-        : (data.spread > 0 ? "+" : "") + fmt(data.spread, 1) + "%",
-      data.spread == null
+        : (spread > 0 ? "+" : "") + fmt(spread, 1) + "%",
+      spread == null
         ? "Chưa đủ dữ liệu"
-        : data.spread > 50
+        : spread > 50
           ? "Cao hơn nhiều so với vùng ước tính"
-          : data.spread > 20
+          : spread > 20
             ? "Cao hơn vùng giá ước tính"
-            : data.spread < -20
+            : spread < -20
               ? "Thấp hơn vùng giá ước tính"
               : "Trong vùng giá ước tính",
       TrendingUp,
@@ -520,7 +521,7 @@ function App() {
                       </Card>
                     ))}
                   </div>
-                  {data.fair == null && (
+                  {data.models.NVT == null && (
                     <p role="status" className="notice">
                       Thiếu khối lượng on-chain để tính NVT. Giá hợp lý và
                       Spread chưa có.
