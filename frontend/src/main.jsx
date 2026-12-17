@@ -82,6 +82,28 @@ const modelInfo = [
   ["NVT", "Giá trị giao dịch on-chain mỗi ngày × 60"],
   ["DCF", "Doanh thu năm × 1,03 / (0,20 − 0,03)"],
 ];
+function spreadMeta(rawSpread, fair) {
+  const spread = fair == null ? null : rawSpread;
+  if (spread == null)
+    return { text: "—", label: "Chưa đủ dữ liệu", tone: "missing" };
+  const text = (spread > 0 ? "+" : "") + fmt(spread, 1) + "%";
+  if (spread > 50)
+    return { text, label: "Cao hơn nhiều so với vùng ước tính", tone: "very-high" };
+  if (spread > 20)
+    return { text, label: "Cao hơn vùng giá ước tính", tone: "high" };
+  if (spread < -20)
+    return { text, label: "Thấp hơn vùng giá ước tính", tone: "low" };
+  return { text, label: "Trong vùng giá ước tính", tone: "fair" };
+}
+function SpreadPill({ spread, fair }) {
+  const meta = spreadMeta(spread, fair);
+  return (
+    <span className={"spread-pill " + meta.tone}>
+      <i />
+      {meta.label}
+    </span>
+  );
+}
 async function read(url, signal) {
   let response;
   try {
@@ -93,7 +115,7 @@ async function read(url, signal) {
   if (!response.ok) throw Error("Không tải được dữ liệu từ máy chủ.");
   return response.json();
 }
-function DataTable({ headers, rows }) {
+function DataTable({ headers, rows, activeRow }) {
   return (
     <Table>
       <TableHeader>
@@ -105,7 +127,7 @@ function DataTable({ headers, rows }) {
       </TableHeader>
       <TableBody>
         {rows.map((row, i) => (
-          <TableRow key={i}>
+          <TableRow key={i} className={activeRow === i ? "row-active" : ""}>
             {row.map((v, j) => (
               <TableCell key={j}>{v}</TableCell>
             ))}
@@ -215,7 +237,7 @@ function History({ data, days, setDays }) {
     </Card>
   );
 }
-function Details({ data, tab, onRefresh }) {
+function Details({ data, tab, onRefresh, highlightSector }) {
   if (tab === "models")
     return (
       <DataTable
@@ -228,16 +250,22 @@ function Details({ data, tab, onRefresh }) {
         ])}
       />
     );
-  if (tab === "sectors")
+  if (tab === "sectors") {
+    const entries = Object.entries(data.weights);
+    const activeIdx = highlightSector
+      ? entries.findIndex(([s]) => s === highlightSector)
+      : -1;
     return (
       <DataTable
         headers={["Lĩnh vực", "So sánh ngành", "NVT", "DCF"]}
-        rows={Object.entries(data.weights).map(([s, w]) => [
+        activeRow={activeIdx}
+        rows={entries.map(([s, w]) => [
           s,
           ...w.map((x) => fmt(x * 100, 0) + "%"),
         ])}
       />
     );
+  }
   const src = data.sources || {};
   const [badgeLabel] = badgeFor(data);
   return (
@@ -304,6 +332,464 @@ function Details({ data, tab, onRefresh }) {
     </>
   );
 }
+function ModelsExplorer({ data }) {
+  const [g, setG] = useState(3);
+  const [r, setR] = useState(20);
+  const [nvtBm, setNvtBm] = useState(60);
+  const [ps, setPs] = useState(data.ps);
+
+  useEffect(() => {
+    setG(3);
+    setR(20);
+    setNvtBm(60);
+    setPs(data.ps);
+  }, [data.symbol, data.ps]);
+
+  function resetDefaults() {
+    setG(3);
+    setR(20);
+    setNvtBm(60);
+    setPs(data.ps);
+  }
+
+  const mcap = (data.price * data.supply) / 1000;
+  const rel = (data.revenue * ps) / 1000;
+  const nvt =
+    data.volume == null || data.volume <= 0 ? null : (data.volume * nvtBm) / 1000;
+  const dcf =
+    r > g ? (data.revenue * (1 + g / 100)) / ((r - g) / 100) / 1000 : null;
+  const weights = data.weights[data.sector];
+
+  let combined = null,
+    adjusted = null,
+    simFair = null,
+    simSpread = null;
+  if (rel != null && nvt != null && dcf != null) {
+    combined = weights[0] * rel + weights[1] * nvt + weights[2] * dcf;
+    adjusted = combined * (1 - data.penalty);
+    simFair = (adjusted * 1000) / data.supply;
+    simSpread = (data.price / simFair - 1) * 100;
+  }
+
+  const simMeta = spreadMeta(simSpread, simFair);
+  const deltaFair =
+    simFair != null && data.fair != null && data.fair > 0
+      ? (simFair / data.fair - 1) * 100
+      : null;
+
+  const bars = [
+    ["Vốn hóa thị trường", mcap, "bar-mkt"],
+    [
+      "So sánh ngành (" + fmt(weights[0] * 100, 0) + "%)",
+      rel,
+      "bar-rel",
+    ],
+    ["Mô hình NVT (" + fmt(weights[1] * 100, 0) + "%)", nvt, "bar-nvt"],
+    ["Mô hình DCF (" + fmt(weights[2] * 100, 0) + "%)", dcf, "bar-dcf"],
+    ["Vốn hóa hợp lý (sau pha loãng)", adjusted, "bar-adj"],
+  ];
+  const maxVal = Math.max(...bars.map((b) => b[1] || 0), 1);
+
+  return (
+    <div className="models-grid">
+      <Card className="sub whatif-card">
+        <div className="panelhead">
+          <div>
+            <h2>Mô phỏng giả định (What-if)</h2>
+            <p>Điều chỉnh tham số để kiểm tra độ nhạy của giá hợp lý</p>
+          </div>
+          <button className="refresh-btn" onClick={resetDefaults}>
+            Đặt lại mặc định
+          </button>
+        </div>
+        <div className="sliders">
+          <label className="slider-row">
+            <div>
+              <span>Tăng trưởng dài hạn DCF (g)</span>
+              <b>{fmt(g, 1)}%</b>
+            </div>
+            <input
+              type="range"
+              min="1"
+              max="8"
+              step="0.5"
+              value={g}
+              onChange={(e) => setG(parseFloat(e.target.value))}
+            />
+          </label>
+          <label className="slider-row">
+            <div>
+              <span>Tỷ suất chiết khấu DCF (r)</span>
+              <b>{fmt(r, 1)}%</b>
+            </div>
+            <input
+              type="range"
+              min="12"
+              max="30"
+              step="1"
+              value={r}
+              onChange={(e) => setR(parseFloat(e.target.value))}
+            />
+          </label>
+          <label className="slider-row">
+            <div>
+              <span>Mốc tham chiếu NVT</span>
+              <b>{nvtBm}</b>
+            </div>
+            <input
+              type="range"
+              min="55"
+              max="65"
+              step="1"
+              value={nvtBm}
+              onChange={(e) => setNvtBm(parseFloat(e.target.value))}
+            />
+          </label>
+          <label className="slider-row">
+            <div>
+              <span>Bội số P/S ngành (giả định)</span>
+              <b>{ps}</b>
+            </div>
+            <input
+              type="range"
+              min="10"
+              max="35"
+              step="1"
+              value={ps}
+              onChange={(e) => setPs(parseFloat(e.target.value))}
+            />
+          </label>
+        </div>
+        <div className="whatif-kpis">
+          <div className="mini-kpi">
+            <span>Giá hợp lý (mô phỏng)</span>
+            <strong>{cash(simFair)}</strong>
+            <small>
+              {deltaFair == null
+                ? "Chưa đủ dữ liệu gộp"
+                : Math.abs(deltaFair) < 0.05
+                  ? "Đang ở mức mặc định"
+                  : "So với mặc định: " +
+                    (deltaFair > 0 ? "+" : "") +
+                    fmt(deltaFair, 1) +
+                    "%"}
+            </small>
+          </div>
+          <div className="mini-kpi">
+            <span>Chênh lệch giá (mô phỏng)</span>
+            <strong className={"tone-" + simMeta.tone}>{simMeta.text}</strong>
+            <small>{simMeta.label}</small>
+          </div>
+        </div>
+      </Card>
+
+      <Card className="sub chart-card">
+        <div className="panelhead">
+          <div>
+            <h2>So sánh vốn hóa các mô hình (tỷ USD)</h2>
+            <p>
+              Đối chiếu vốn hóa thị trường với 3 mô hình và vốn hóa hợp lý sau
+              pha loãng
+            </p>
+          </div>
+          <span className="pill-tag">
+            {data.name} · {data.sector}
+          </span>
+        </div>
+        {data.models.NVT == null && (
+          <p role="status" className="notice">
+            Thiếu khối lượng on-chain để tính NVT. Giá hợp lý và Spread chưa có.
+          </p>
+        )}
+        <div className="bar-list">
+          {bars.map(([label, val, cls]) => {
+            const pct = val == null ? 0 : Math.max(2, (val / maxVal) * 100);
+            return (
+              <div className="bar-item" key={label}>
+                <div className="bar-head">
+                  <span>{label}</span>
+                  <b className={val == null ? "muted" : ""}>
+                    {val == null ? "Thiếu dữ liệu" : fmt(val) + " tỷ USD"}
+                  </b>
+                </div>
+                <div className="bar-track">
+                  <div
+                    className={"bar-fill " + cls}
+                    style={{ width: pct + "%" }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="formula-foot">
+          Tham số đang áp dụng: g = {fmt(g, 1)}%, r = {fmt(r, 1)}%, NVT ={" "}
+          {nvtBm}, P/S = {ps} · Phạt pha loãng: {fmt(data.penalty * 100, 1)}%
+        </p>
+      </Card>
+    </div>
+  );
+}
+function SectorsPage({
+  data,
+  summary,
+  summaryLoading,
+  onSelectToken,
+  onOpenOverview,
+}) {
+  const [sectorFilter, setSectorFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("default");
+
+  const list = Array.isArray(summary) ? summary : [];
+  const filtered =
+    sectorFilter === "ALL"
+      ? list
+      : list.filter((item) => item.sector === sectorFilter);
+  const sorted =
+    sortBy === "asc"
+      ? [...filtered].sort((a, b) => (a.spread ?? 9999) - (b.spread ?? 9999))
+      : sortBy === "desc"
+        ? [...filtered].sort(
+            (a, b) => (b.spread ?? -9999) - (a.spread ?? -9999),
+          )
+        : filtered;
+
+  return (
+    <>
+      <Card className="sub">
+        <div className="panelhead">
+          <div>
+            <h2>Đối chiếu tổng hợp 4 token theo lĩnh vực</h2>
+            <p>
+              Chọn một dòng để tô sáng trọng số ngành bên dưới hoặc mở trang
+              Tổng quan
+            </p>
+          </div>
+          <div className="controls-row">
+            <select
+              aria-label="Lọc theo lĩnh vực"
+              className="ctrl-select"
+              value={sectorFilter}
+              onChange={(e) => setSectorFilter(e.target.value)}
+            >
+              <option value="ALL">Tất cả lĩnh vực</option>
+              {Object.keys(data.weights).map((sec) => (
+                <option key={sec} value={sec}>
+                  {sec}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Sắp xếp theo Spread"
+              className="ctrl-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              <option value="default">Sắp xếp: Mặc định</option>
+              <option value="asc">Spread: Thấp → Cao</option>
+              <option value="desc">Spread: Cao → Thấp</option>
+            </select>
+          </div>
+        </div>
+        {summaryLoading && !list.length ? (
+          <p role="status">Đang tải bảng đối chiếu 4 token…</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Token</TableHead>
+                <TableHead>Lĩnh vực</TableHead>
+                <TableHead>Thị giá</TableHead>
+                <TableHead>Giá hợp lý</TableHead>
+                <TableHead>Phạt pha loãng</TableHead>
+                <TableHead>Chênh lệch</TableHead>
+                <TableHead>Nhãn đánh giá</TableHead>
+                <TableHead></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sorted.map((item) => {
+                const sm = spreadMeta(item.spread, item.fair);
+                return (
+                  <TableRow
+                    key={item.symbol}
+                    className={
+                      "clickable-row " +
+                      (item.symbol === data.symbol ? "row-active" : "")
+                    }
+                    onClick={() => onSelectToken(item.symbol)}
+                  >
+                    <TableCell>
+                      <span className="token-cell">
+                        <img
+                          src={
+                            "/tokens/" + item.symbol.toLowerCase() + ".svg"
+                          }
+                          alt=""
+                        />
+                        <b>{item.name}</b>
+                        <small>{item.symbol}</small>
+                      </span>
+                    </TableCell>
+                    <TableCell>{item.sector}</TableCell>
+                    <TableCell>{cash(item.price)}</TableCell>
+                    <TableCell>{cash(item.fair)}</TableCell>
+                    <TableCell>{fmt(item.penalty * 100, 1)}%</TableCell>
+                    <TableCell>
+                      <b className={"tone-" + sm.tone}>{sm.text}</b>
+                    </TableCell>
+                    <TableCell>
+                      <SpreadPill spread={item.spread} fair={item.fair} />
+                    </TableCell>
+                    <TableCell>
+                      <button
+                        className="row-link"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenOverview(item.symbol);
+                        }}
+                      >
+                        Xem <ArrowUpRight size={14} />
+                      </button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+
+      <Card className="sub">
+        <div className="panelhead">
+          <div>
+            <h2>Ma trận trọng số 4 lĩnh vực</h2>
+            <p>Tổng tỷ trọng ba mô hình của mỗi lĩnh vực luôn bằng 100%</p>
+          </div>
+          <span className="pill-tag">
+            Đang chọn: {data.sector} ({data.symbol})
+          </span>
+        </div>
+        <Details data={data} tab="sectors" highlightSector={data.sector} />
+      </Card>
+    </>
+  );
+}
+function WatchPage({
+  tokens,
+  watch,
+  summary,
+  summaryLoading,
+  onToggleSymbol,
+  onOpenOverview,
+}) {
+  const bySymbol = Object.fromEntries(
+    (Array.isArray(summary) ? summary : []).map((x) => [x.symbol, x]),
+  );
+  const watchedTokens = tokens.filter((t) => watch.includes(t.symbol));
+  const pricedCount = watchedTokens.filter(
+    (t) => bySymbol[t.symbol]?.fair != null,
+  ).length;
+
+  return (
+    <Card className="sub">
+      <div className="panelhead">
+        <div>
+          <h2>Danh sách theo dõi</h2>
+          <p>
+            Đang theo dõi {watchedTokens.length}/{tokens.length} token
+            {summary ? " · Đủ giá hợp lý: " + pricedCount : ""}
+          </p>
+        </div>
+      </div>
+
+      <div className="quick-watch">
+        <span>Bật / tắt nhanh:</span>
+        <div>
+          {tokens.map((t) => {
+            const on = watch.includes(t.symbol);
+            return (
+              <button
+                key={t.symbol}
+                className={"quick-pill " + (on ? "on" : "")}
+                aria-pressed={on}
+                onClick={() => onToggleSymbol(t.symbol)}
+              >
+                {on ? "✓ " : "+ "}
+                {t.symbol}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {!watchedTokens.length ? (
+        <p>Chọn “Theo dõi” để lưu token trên trình duyệt này.</p>
+      ) : (
+        <div className="watch-cards">
+          {watchedTokens.map((t) => {
+            const item = bySymbol[t.symbol];
+            const sm = item
+              ? spreadMeta(item.spread, item.fair)
+              : { text: "…", label: "Đang tải…", tone: "missing" };
+            return (
+              <div key={t.symbol} className="watch-card">
+                <div className="watch-card-left">
+                  <div className="token-cell">
+                    <img
+                      src={"/tokens/" + t.symbol.toLowerCase() + ".svg"}
+                      alt=""
+                    />
+                    <b>{t.name}</b>
+                    <small>{t.symbol}</small>
+                    <span className="pill-tag">{t.sector}</span>
+                  </div>
+                  <div className="watch-badge-wrap">
+                    {item ? (
+                      <SpreadPill spread={item.spread} fair={item.fair} />
+                    ) : (
+                      <span className="muted">
+                        {summaryLoading ? "Đang tải chỉ số…" : "—"}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="watch-card-metrics">
+                  <div>
+                    <span>Thị giá</span>
+                    <b>{item ? cash(item.price) : "—"}</b>
+                  </div>
+                  <div>
+                    <span>Giá hợp lý</span>
+                    <b>{item ? cash(item.fair) : "—"}</b>
+                  </div>
+                  <div>
+                    <span>Spread</span>
+                    <b className={"tone-" + sm.tone}>{sm.text}</b>
+                  </div>
+                </div>
+                <div className="watch-card-actions">
+                  <button
+                    className="refresh-btn"
+                    onClick={() => onOpenOverview(t.symbol)}
+                  >
+                    Tổng quan <ArrowUpRight size={14} />
+                  </button>
+                  <button
+                    className="unwatch-btn"
+                    onClick={() => onToggleSymbol(t.symbol)}
+                  >
+                    Bỏ theo dõi
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
 function App() {
   const [tokens, setTokens] = useState([]),
     [symbol, setSymbol] = useState("UNI"),
@@ -316,6 +802,8 @@ function App() {
     [sidebar, setSidebar] = useState(() => window.innerWidth > 760);
   const [error, setError] = useState(""),
     [retry, setRetry] = useState(0);
+  const [summary, setSummary] = useState(null),
+    [summaryLoading, setSummaryLoading] = useState(false);
   const refreshNextRef = useRef(false);
   const [watch, setWatch] = useState(() => {
     try {
@@ -346,8 +834,22 @@ function App() {
       });
     return () => controller.abort();
   }, [symbol, retry]);
+  useEffect(() => {
+    if (page !== "sectors" && page !== "watch") return;
+    if (summary && retry === 0) return;
+    const controller = new AbortController();
+    setSummaryLoading(true);
+    read("/api/summary", controller.signal)
+      .then((items) => setSummary(items))
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setSummaryLoading(false);
+      });
+    return () => controller.abort();
+  }, [page, retry]);
   function refreshLive() {
     refreshNextRef.current = true;
+    setSummary(null);
     setRetry((n) => n + 1);
   }
   useEffect(() => {
@@ -368,18 +870,26 @@ function App() {
     if (page === "watch") setPage("overview");
     if (window.innerWidth <= 760) setSidebar(false);
   }
+  function openOverview(s) {
+    setSymbol(s);
+    setPage("overview");
+    if (window.innerWidth <= 760) setSidebar(false);
+  }
   function navigate(p) {
     setPage(p);
     if (window.innerWidth <= 760) setSidebar(false);
   }
-  function toggleWatch() {
-    const next = watch.includes(symbol)
-      ? watch.filter((s) => s !== symbol)
-      : [...watch, symbol];
+  function toggleWatchSymbol(target) {
+    const next = watch.includes(target)
+      ? watch.filter((s) => s !== target)
+      : [...watch, target];
     setWatch(next);
     try {
       localStorage.setItem("br-watch", JSON.stringify(next));
     } catch {}
+  }
+  function toggleWatch() {
+    toggleWatchSymbol(symbol);
   }
   const title = pages.find((p) => p[0] === page)[1];
   const spread = data?.fair == null ? null : data.spread;
@@ -548,25 +1058,30 @@ function App() {
                   </section>
                 </>
               ) : page === "watch" ? (
-                <Card className="sub">
-                  <h2>{title}</h2>
-                  {watch.length ? (
-                    tokens
-                      .filter((t) => watch.includes(t.symbol))
-                      .map((t) => (
-                        <button
-                          key={t.symbol}
-                          className="watchrow"
-                          onClick={() => select(t.symbol)}
-                        >
-                          {t.name} · {t.symbol}
-                          <ArrowUpRight size={17} />
-                        </button>
-                      ))
-                  ) : (
-                    <p>Chọn “Theo dõi” để lưu token trên trình duyệt này.</p>
-                  )}
-                </Card>
+                <WatchPage
+                  tokens={tokens}
+                  watch={watch}
+                  summary={summary}
+                  summaryLoading={summaryLoading}
+                  onToggleSymbol={toggleWatchSymbol}
+                  onOpenOverview={openOverview}
+                />
+              ) : page === "sectors" ? (
+                <SectorsPage
+                  data={data}
+                  summary={summary}
+                  summaryLoading={summaryLoading}
+                  onSelectToken={(s) => setSymbol(s)}
+                  onOpenOverview={openOverview}
+                />
+              ) : page === "models" ? (
+                <>
+                  <Card className="sub">
+                    <h2>{title}</h2>
+                    <Details data={data} tab="models" onRefresh={refreshLive} />
+                  </Card>
+                  <ModelsExplorer data={data} />
+                </>
               ) : (
                 <Card className="sub">
                   <h2>{title}</h2>

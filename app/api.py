@@ -21,6 +21,33 @@ def tokens():
     return [{"symbol": s, "name": t.name, "sector": t.sector} for s, t in TOKENS.items()]
 
 
+@api.get("/api/summary")
+def summary(refresh: bool = False):
+    items = []
+    for symbol in TOKENS:
+        bundle = default_provider.get_token_bundle(symbol, force_refresh=refresh)
+        token = bundle.token
+        models, total, penalty, adjusted, fair, spread = evaluate(token)
+        items.append({
+            "symbol": symbol,
+            "name": token.name,
+            "sector": token.sector,
+            "price": token.price,
+            "supply": token.supply,
+            "fdv": token.fdv,
+            "models": models,
+            "total": total,
+            "penalty": penalty,
+            "adjusted": adjusted,
+            "fair": fair,
+            "spread": spread,
+            "demo": bundle.demo,
+            "data_status": bundle.data_status,
+            "updated_at": bundle.updated_at,
+        })
+    return items
+
+
 @api.get("/api/tokens/{symbol}")
 def valuation(symbol: str, refresh: bool = False):
     symbol = symbol.upper()

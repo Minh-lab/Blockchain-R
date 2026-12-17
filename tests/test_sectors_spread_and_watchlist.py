@@ -167,6 +167,21 @@ class MissingNvtAndApiContractTests(unittest.TestCase):
                         expected_spread = (body["price"] - body["fair"]) / body["fair"] * 100
                         self.assertAlmostEqual(body["spread"], expected_spread, places=6)
 
+    def test_summary_endpoint_returns_all_four_tokens(self):
+        with patch.dict(os.environ, {"BLOCKCHAIN_R_DATA_MODE": "demo"}):
+            resp = self.client.get("/api/summary")
+            self.assertEqual(resp.status_code, 200)
+            items = resp.json()
+            self.assertEqual(len(items), 4)
+            by_sym = {item["symbol"]: item for item in items}
+            self.assertEqual(set(by_sym.keys()), {"UNI", "AAVE", "ETH", "LINK"})
+            self.assertIsNone(by_sym["LINK"]["fair"])
+            self.assertIsNone(by_sym["LINK"]["spread"])
+            self.assertIsNone(by_sym["LINK"]["models"]["NVT"])
+            for sym in ("UNI", "AAVE", "ETH"):
+                self.assertIsNotNone(by_sym[sym]["fair"])
+                self.assertIsNotNone(by_sym[sym]["spread"])
+
 
 class FrontendWatchlistAndSectorContractTests(unittest.TestCase):
     def setUp(self):
